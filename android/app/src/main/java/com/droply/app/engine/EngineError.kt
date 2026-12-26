@@ -17,16 +17,6 @@ object EngineErrorClassifier {
         val lower = technical.lowercase(Locale.US)
 
         return when {
-            lower.contains("confirm you're not a bot") ||
-                lower.contains("sign in to confirm") ||
-                lower.contains("bot") && lower.contains("sign in") -> ClassifiedEngineError(
-                source = "Platform Auth",
-                code = "BOT_CHECK",
-                friendly = "Platform requested human verification or sign-in.",
-                suggestion = "Import a Netscape cookies.txt file from your logged-in browser in Settings.",
-                technical = technical
-            )
-
             lower.contains("sign in to confirm your age") ||
                 lower.contains("age-restricted") ||
                 lower.contains("inappropriate for some users") -> ClassifiedEngineError(
@@ -34,6 +24,16 @@ object EngineErrorClassifier {
                 code = "AGE_RESTRICTED",
                 friendly = "This media is age-restricted and requires signed-in cookies.",
                 suggestion = "Import a cookies.txt file from Settings to verify your account.",
+                technical = technical
+            )
+
+            lower.contains("confirm you're not a bot") ||
+                lower.contains("sign in to confirm you're not a bot") ||
+                (lower.contains("bot") && lower.contains("sign in")) -> ClassifiedEngineError(
+                source = "Platform Auth",
+                code = "BOT_CHECK",
+                friendly = "Platform requested human verification or sign-in.",
+                suggestion = "Import a Netscape cookies.txt file from your logged-in browser in Settings.",
                 technical = technical
             )
 

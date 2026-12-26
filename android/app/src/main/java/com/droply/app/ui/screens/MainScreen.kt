@@ -245,7 +245,7 @@ fun MainScreen(
 
                             Spacer(modifier = Modifier.height(8.dp))
                             LinearProgressIndicator(
-                                progress = (task.progressPercent / 100f).coerceIn(0f, 1f),
+                                progress = { (task.progressPercent / 100f).coerceIn(0f, 1f) },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(4.dp)

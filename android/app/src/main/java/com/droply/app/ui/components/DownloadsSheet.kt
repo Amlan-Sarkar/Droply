@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -118,7 +119,7 @@ fun DownloadsSheet(
                         Spacer(modifier = Modifier.height(10.dp))
 
                         LinearProgressIndicator(
-                            progress = (task.progressPercent / 100f).coerceIn(0f, 1f),
+                            progress = { (task.progressPercent / 100f).coerceIn(0f, 1f) },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(6.dp)
@@ -519,7 +520,7 @@ fun DownloadsSheet(
                                         modifier = Modifier.height(30.dp)
                                     ) {
                                         Icon(
-                                            imageVector = if (isAudio) Icons.Default.PlayArrow else Icons.Default.OpenInNew,
+                                            imageVector = if (isAudio) Icons.Default.PlayArrow else Icons.AutoMirrored.Filled.OpenInNew,
                                             contentDescription = null,
                                             tint = Color.White,
                                             modifier = Modifier.size(13.dp)

@@ -239,7 +239,7 @@ object YoutubeDLEngine {
                         addOption("--print", "%(id)s\t%(title)s\t%(duration)s")
                     }
                     val plResponse = YoutubeDL.getInstance().execute(plRequest)
-                    val rawLines = plResponse.out?.lines()?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
+                    val rawLines = plResponse.out.lines().map { it.trim() }.filter { it.isNotEmpty() }
                     rawLines.mapIndexed { idx, line ->
                         val parts = line.split('\t')
                         val id = parts.getOrElse(0) { line }.trim()
@@ -491,11 +491,11 @@ object YoutubeDLEngine {
                     configureRequest(req, singleUrl, isTargetPlaylist, 0)
                     if (processId != null) {
                         YoutubeDL.getInstance().execute(req, processId) { progress, eta, line ->
-                            onProgress(progress, eta, line ?: "")
+                            onProgress(progress, eta, line)
                         }
                     } else {
                         YoutubeDL.getInstance().execute(req) { progress, eta, line ->
-                            onProgress(progress, eta, line ?: "")
+                            onProgress(progress, eta, line)
                         }
                     }
                 }

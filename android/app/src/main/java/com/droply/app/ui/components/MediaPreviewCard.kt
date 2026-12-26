@@ -6,9 +6,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.PlaylistPlay
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -214,7 +214,7 @@ fun MediaPreviewCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            Icons.Default.PlaylistPlay,
+                            Icons.AutoMirrored.Filled.PlaylistPlay,
                             contentDescription = null,
                             tint = colors.accentLight,
                             modifier = Modifier.size(20.dp)
@@ -267,7 +267,7 @@ fun MediaPreviewCard(
                     .height(48.dp)
             ) {
                 Icon(
-                    if (meta.isPlaylist) Icons.Default.PlaylistPlay else Icons.Default.Download,
+                    if (meta.isPlaylist) Icons.AutoMirrored.Filled.PlaylistPlay else Icons.Default.Download,
                     contentDescription = null,
                     tint = if (isDownloadEnabled) Color.White else colors.textTertiary
                 )
