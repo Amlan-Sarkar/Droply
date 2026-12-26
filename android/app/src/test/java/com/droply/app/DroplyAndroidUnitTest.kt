@@ -1,5 +1,6 @@
 package com.droply.app
 
+import com.droply.app.data.DownloadLocationMode
 import com.droply.app.data.DroplyPreferences
 import com.droply.app.data.models.audioQualityDisplayLabel
 import com.droply.app.data.models.estimateFormattedSize
@@ -73,5 +74,23 @@ class DroplyAndroidUnitTest {
         assertEquals("Audio (OPUS)", audioQualityDisplayLabel("audio_opus"))
         assertEquals("1.0 MB", formatSizeBytes(1024L * 1024L))
         assertTrue(estimateFormattedSize(120, 320, 2).contains("2 items"))
+    }
+
+    @Test
+    fun downloadLocationHelpersFormatAndFallbackCleanly() {
+        assertEquals(DownloadLocationMode.MEDIA_LIBRARY, DownloadLocationMode.fromKey("unknown_mode"))
+        assertEquals(DownloadLocationMode.DOWNLOADS, DownloadLocationMode.fromKey("downloads"))
+        assertEquals(
+            "Movies/MyClips",
+            DroplyPreferences.formatTreeUriDisplayName(
+                "content://com.android.externalstorage.documents/tree/primary%3AMovies%2FMyClips"
+            )
+        )
+        assertEquals(
+            "Download/Dump",
+            DroplyPreferences.formatTreeUriDisplayName(
+                "content://com.android.providers.downloads.documents/tree/raw%3A%2Fstorage%2Femulated%2F0%2FDownload%2FDump"
+            )
+        )
     }
 }

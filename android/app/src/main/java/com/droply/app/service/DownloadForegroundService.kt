@@ -36,6 +36,7 @@ class DownloadForegroundService : Service() {
     private var isPaused: Boolean = false
     private var isCancelled: Boolean = false
     private var lastProgressEmitTime: Long = 0L
+    private var lastValidProgress: Float = 0f
 
     private var playlistCompleted: Int = 0
     private var playlistTotal: Int = 1
@@ -282,23 +283,29 @@ class DownloadForegroundService : Service() {
                     }
                 }
 
+                val safeProgress = if (progress >= 0f) {
+                    progress.coerceIn(0f, 100f).also { lastValidProgress = it }
+                } else {
+                    lastValidProgress
+                }
+
                 val now = System.currentTimeMillis()
-                if (now - lastProgressEmitTime >= 250L || progress >= 99.5f) {
+                if (now - lastProgressEmitTime >= 250L || safeProgress >= 99.5f) {
                     lastProgressEmitTime = now
                     val etaText = if (eta > 0) "${eta}s remaining" else ""
                     val speed = extractSpeed(line)
                     val statusText = if (playlistTotal > 1) {
-                        "Item $playlistCompleted of $playlistTotal • ${progress.toInt()}% • $speed"
+                        "Item $playlistCompleted of $playlistTotal • ${safeProgress.toInt()}% • $speed"
                     } else {
-                        "${progress.toInt()}% • $speed"
+                        "${safeProgress.toInt()}% • $speed"
                     }
 
-                    updateNotification(activeTitle, progress, statusText)
+                    updateNotification(activeTitle, safeProgress, statusText)
                     DownloadTracker.updateProgress(
                         DownloadTaskProgress(
                             taskId = activeTaskId,
                             status = TaskStatus.DOWNLOADING,
-                            progressPercent = progress,
+                            progressPercent = safeProgress,
                             etaFormatted = etaText,
                             speedFormatted = speed,
                             currentTitle = activeTitle,
@@ -387,6 +394,7 @@ class DownloadForegroundService : Service() {
         isPaused = false
         isCancelled = false
         lastProgressEmitTime = 0L
+        lastValidProgress = 0f
         playlistCompleted = 0
         playlistTotal = 1
 

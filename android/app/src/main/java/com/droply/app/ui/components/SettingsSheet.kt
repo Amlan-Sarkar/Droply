@@ -8,6 +8,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Tune
@@ -18,8 +19,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.droply.app.data.DownloadLocationMode
 import com.droply.app.data.DroplySettings
 import com.droply.app.data.DroplyThemeMode
 import com.droply.app.ui.theme.DroplyTheme
@@ -31,6 +34,8 @@ fun SettingsSheet(
     onDismiss: () -> Unit,
     onThemeSelect: (DroplyThemeMode) -> Unit,
     onEngineChannelSelect: (String) -> Unit,
+    onDownloadLocationModeSelect: (DownloadLocationMode) -> Unit,
+    onPickCustomFolder: () -> Unit,
     onEmbedMetadataToggle: (Boolean) -> Unit,
     onDownloadSubtitlesToggle: (Boolean) -> Unit,
     onSubtitleLangsChange: (String) -> Unit,
@@ -131,6 +136,80 @@ fun SettingsSheet(
                                 labelColor = colors.textPrimary
                             )
                         )
+                    }
+                }
+            }
+
+            HorizontalDivider(color = colors.borderSubtle)
+
+            // Download Location
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Download Location", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+                Text("Choose where saved videos and audio files are stored.", fontSize = 11.sp, color = colors.textSecondary)
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        DownloadLocationMode.MEDIA_LIBRARY to "Media Library",
+                        DownloadLocationMode.DOWNLOADS to "Downloads",
+                        DownloadLocationMode.CUSTOM to "Custom"
+                    ).forEach { (mode, label) ->
+                        val selected = settings.downloadLocationMode == mode
+                        FilterChip(
+                            selected = selected,
+                            onClick = {
+                                if (mode == DownloadLocationMode.CUSTOM && settings.customTreeUri.isNullOrBlank()) {
+                                    onPickCustomFolder()
+                                } else {
+                                    onDownloadLocationModeSelect(mode)
+                                }
+                            },
+                            label = { Text(label, fontSize = 12.sp) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = colors.accentPrimary,
+                                selectedLabelColor = Color.White,
+                                containerColor = colors.surfaceCard,
+                                labelColor = colors.textPrimary
+                            )
+                        )
+                    }
+                }
+
+                Card(
+                    shape = RoundedCornerShape(10.dp),
+                    colors = CardDefaults.cardColors(containerColor = colors.surfaceCard),
+                    border = BorderStroke(1.dp, colors.borderSubtle)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.FolderOpen,
+                            contentDescription = null,
+                            tint = colors.accentLight,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = settings.activeDestinationSummary(),
+                            fontSize = 12.sp,
+                            color = colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(
+                            onClick = onPickCustomFolder,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = if (settings.customTreeUri.isNullOrBlank()) "Browse..." else "Change...",
+                                fontSize = 12.sp,
+                                color = colors.accentLight
+                            )
+                        }
                     }
                 }
             }

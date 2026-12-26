@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
 import java.io.InputStream
+import java.net.URLDecoder
 
 enum class DroplyThemeMode(val key: String, val displayName: String) {
     MIDNIGHT("midnight", "Neon Midnight"),
@@ -19,14 +20,34 @@ enum class DroplyThemeMode(val key: String, val displayName: String) {
     }
 }
 
+enum class DownloadLocationMode(val key: String, val displayName: String) {
+    MEDIA_LIBRARY("media_library", "Media Library"),
+    DOWNLOADS("downloads", "Downloads"),
+    CUSTOM("custom", "Custom");
+
+    companion object {
+        fun fromKey(key: String?): DownloadLocationMode =
+            entries.firstOrNull { it.key.equals(key, ignoreCase = true) } ?: MEDIA_LIBRARY
+    }
+}
+
 data class DroplySettings(
     val themeMode: DroplyThemeMode = DroplyThemeMode.MIDNIGHT,
     val engineChannel: String = "stable", // "stable" or "nightly"
     val embedMetadata: Boolean = true,
     val downloadSubtitles: Boolean = false,
     val subtitleLangs: String = "en",
-    val cookiesReady: Boolean = false
-)
+    val cookiesReady: Boolean = false,
+    val downloadLocationMode: DownloadLocationMode = DownloadLocationMode.MEDIA_LIBRARY,
+    val customTreeUri: String? = null,
+    val customFolderLabel: String = ""
+) {
+    fun activeDestinationSummary(): String = when (downloadLocationMode) {
+        DownloadLocationMode.MEDIA_LIBRARY -> "Movies/Droply & Music/Droply"
+        DownloadLocationMode.DOWNLOADS -> "Downloads/Droply"
+        DownloadLocationMode.CUSTOM -> customFolderLabel.ifBlank { "Custom SAF Folder" }
+    }
+}
 
 object DroplyPreferences {
     private const val PREFS_NAME = "droply_user_prefs"
@@ -35,6 +56,9 @@ object DroplyPreferences {
     private const val KEY_EMBED_METADATA = "embed_metadata"
     private const val KEY_DOWNLOAD_SUBTITLES = "download_subtitles"
     private const val KEY_SUBTITLE_LANGS = "subtitle_langs"
+    private const val KEY_LOCATION_MODE = "download_location_mode"
+    private const val KEY_CUSTOM_TREE_URI = "custom_tree_uri"
+    private const val KEY_CUSTOM_FOLDER_LABEL = "custom_folder_label"
     private const val COOKIES_FILENAME = "droply_cookies.txt"
     private const val MAX_COOKIE_BYTES = 2 * 1024 * 1024 // 2 MB cap
 
@@ -53,6 +77,18 @@ object DroplyPreferences {
     fun reload(context: Context) {
         val p = prefs ?: context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).also { prefs = it }
         val cookieFile = File(context.applicationContext.filesDir, COOKIES_FILENAME)
+        val savedTreeUri = p.getString(KEY_CUSTOM_TREE_URI, null)?.takeIf { it.isNotBlank() }
+        val savedMode = DownloadLocationMode.fromKey(p.getString(KEY_LOCATION_MODE, DownloadLocationMode.MEDIA_LIBRARY.key))
+        val effectiveMode = if (savedMode == DownloadLocationMode.CUSTOM && savedTreeUri == null) {
+            DownloadLocationMode.MEDIA_LIBRARY
+        } else {
+            savedMode
+        }
+        val savedLabel = p.getString(KEY_CUSTOM_FOLDER_LABEL, null)
+            ?.takeIf { it.isNotBlank() }
+            ?: savedTreeUri?.let { formatTreeUriDisplayName(it) }
+            ?: ""
+
         _settings.value = DroplySettings(
             themeMode = DroplyThemeMode.fromKey(p.getString(KEY_THEME, DroplyThemeMode.MIDNIGHT.key)),
             engineChannel = p.getString(KEY_ENGINE_CHANNEL, "stable")?.let {
@@ -61,7 +97,10 @@ object DroplyPreferences {
             embedMetadata = p.getBoolean(KEY_EMBED_METADATA, true),
             downloadSubtitles = p.getBoolean(KEY_DOWNLOAD_SUBTITLES, false),
             subtitleLangs = p.getString(KEY_SUBTITLE_LANGS, "en")?.takeIf { it.isNotBlank() } ?: "en",
-            cookiesReady = cookieFile.exists() && cookieFile.length() > 0L
+            cookiesReady = cookieFile.exists() && cookieFile.length() > 0L,
+            downloadLocationMode = effectiveMode,
+            customTreeUri = savedTreeUri,
+            customFolderLabel = savedLabel
         )
     }
 
@@ -90,6 +129,48 @@ object DroplyPreferences {
         val sanitized = langs.trim().ifBlank { "en" }.take(64)
         ensurePrefs(context).edit().putString(KEY_SUBTITLE_LANGS, sanitized).apply()
         reload(context)
+    }
+
+    fun setDownloadLocationMode(context: Context, mode: DownloadLocationMode) {
+        ensurePrefs(context).edit().putString(KEY_LOCATION_MODE, mode.key).apply()
+        reload(context)
+    }
+
+    fun setCustomDownloadFolder(context: Context, treeUri: String, label: String) {
+        ensurePrefs(context).edit()
+            .putString(KEY_CUSTOM_TREE_URI, treeUri)
+            .putString(KEY_CUSTOM_FOLDER_LABEL, label.ifBlank { formatTreeUriDisplayName(treeUri) })
+            .putString(KEY_LOCATION_MODE, DownloadLocationMode.CUSTOM.key)
+            .apply()
+        reload(context)
+    }
+
+    internal fun formatTreeUriDisplayName(rawUri: String): String {
+        if (rawUri.isBlank()) return "Custom Folder"
+        val decoded = try {
+            URLDecoder.decode(rawUri, "UTF-8")
+        } catch (_: Exception) {
+            rawUri
+        }
+        val treePart = if (decoded.contains("/tree/")) {
+            decoded.substringAfterLast("/tree/").substringBefore("/document/")
+        } else {
+            decoded.substringAfterLast('/')
+        }
+        val formatted = if (treePart.contains(':')) {
+            val volume = treePart.substringBefore(':')
+            val path = treePart.substringAfter(':').trim('/')
+            when {
+                path.startsWith("storage/emulated/0/") -> path.removePrefix("storage/emulated/0/")
+                volume.equals("primary", ignoreCase = true) && path.isNotEmpty() -> path
+                volume.equals("primary", ignoreCase = true) -> "Internal Storage"
+                path.isNotEmpty() -> "$volume/$path"
+                else -> volume
+            }
+        } else {
+            treePart.trim('/')
+        }
+        return formatted.ifBlank { "Custom Folder" }
     }
 
     fun getActiveCookieFile(context: Context): File? {

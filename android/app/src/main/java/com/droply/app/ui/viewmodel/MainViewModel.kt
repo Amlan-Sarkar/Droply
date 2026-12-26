@@ -1,10 +1,12 @@
 package com.droply.app.ui.viewmodel
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.droply.app.DroplyApplication
+import com.droply.app.data.DownloadLocationMode
 import com.droply.app.data.DownloadTracker
 import com.droply.app.data.DroplyPreferences
 import com.droply.app.data.DroplySettings
@@ -187,6 +189,24 @@ class MainViewModel(
     fun setEmbedMetadata(context: Context, enabled: Boolean) = DroplyPreferences.setEmbedMetadata(context, enabled)
     fun setDownloadSubtitles(context: Context, enabled: Boolean) = DroplyPreferences.setDownloadSubtitles(context, enabled)
     fun setSubtitleLangs(context: Context, langs: String) = DroplyPreferences.setSubtitleLangs(context, langs)
+    fun setDownloadLocationMode(context: Context, mode: DownloadLocationMode) =
+        DroplyPreferences.setDownloadLocationMode(context, mode)
+
+    fun setCustomDownloadFolder(context: Context, uri: Uri, onResult: (Boolean, String) -> Unit) {
+        try {
+            val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            try {
+                context.contentResolver.takePersistableUriPermission(uri, flags)
+            } catch (_: SecurityException) {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            }
+            val label = DroplyPreferences.formatTreeUriDisplayName(uri.toString())
+            DroplyPreferences.setCustomDownloadFolder(context, uri.toString(), label)
+            onResult(true, "Downloads will save to $label")
+        } catch (e: Exception) {
+            onResult(false, "Unable to persist folder access: ${e.message ?: "Permission denied"}")
+        }
+    }
 
     fun importCookiesUri(context: Context, uri: Uri, onResult: (Boolean, String) -> Unit) {
         try {

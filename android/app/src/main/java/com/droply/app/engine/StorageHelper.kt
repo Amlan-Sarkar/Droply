@@ -3,11 +3,15 @@ package com.droply.app.engine
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.util.Log
+import com.droply.app.data.DownloadLocationMode
+import com.droply.app.data.DroplyPreferences
 import com.droply.app.data.models.DownloadTaskProgress
 import com.droply.app.data.models.isAudioMedia
 import java.io.File
@@ -23,8 +27,11 @@ object StorageHelper {
     }
 
     /**
-     * Publishes a completed temporary media file into Android's public MediaStore
-     * (Movies/Droply or Music/Droply) so it appears immediately in Gallery, Music, VLC, and Files.
+     * Publishes a completed temporary media file to the user's configured destination:
+     * - Media Library: Movies/Droply or Music/Droply via MediaStore (default)
+     * - Downloads: Downloads/Droply via MediaStore.Downloads / public Downloads
+     * - Custom SAF Folder: User-selected tree URI via DocumentsContract
+     * Falls back safely to standard MediaStore if custom/downloads write fails.
      */
     fun saveToPublicMedia(
         context: Context,
@@ -37,7 +44,6 @@ object StorageHelper {
             return null
         }
 
-        val resolver = context.contentResolver
         val fileName = sourceFile.name
         val ext = sourceFile.extension.lowercase()
         val isAudioActual = isAudio || ext in setOf("mp3", "m4a", "opus", "flac", "wav", "aac", "ogg")
@@ -55,6 +61,139 @@ object StorageHelper {
             else -> if (isAudioActual) "audio/mpeg" else "video/mp4"
         }
 
+        val settings = DroplyPreferences.settings.value
+        when (settings.downloadLocationMode) {
+            DownloadLocationMode.CUSTOM -> {
+                val treeUriStr = settings.customTreeUri
+                if (!treeUriStr.isNullOrBlank()) {
+                    saveToSafTree(context, Uri.parse(treeUriStr), sourceFile, fileName, mimeType)?.let {
+                        return it
+                    }
+                    Log.w(TAG, "Custom SAF folder write failed; falling back to MediaStore.")
+                }
+            }
+            DownloadLocationMode.DOWNLOADS -> {
+                saveToDownloadsFolder(context, sourceFile, fileName, title, mimeType)?.let {
+                    return it
+                }
+                Log.w(TAG, "Downloads folder write failed; falling back to MediaStore.")
+            }
+            DownloadLocationMode.MEDIA_LIBRARY -> Unit
+        }
+
+        return saveToMediaStoreCollection(context, sourceFile, fileName, title, isAudioActual, mimeType)
+    }
+
+    private fun saveToSafTree(
+        context: Context,
+        treeUri: Uri,
+        sourceFile: File,
+        fileName: String,
+        mimeType: String
+    ): Uri? {
+        return try {
+            val resolver = context.contentResolver
+            val treeDocId = DocumentsContract.getTreeDocumentId(treeUri)
+            val parentDocUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, treeDocId)
+            val createdUri = DocumentsContract.createDocument(resolver, parentDocUri, mimeType, fileName)
+                ?: throw IllegalStateException("DocumentsContract.createDocument returned null")
+
+            resolver.openOutputStream(createdUri)?.use { outStream ->
+                FileInputStream(sourceFile).use { inStream ->
+                    inStream.copyTo(outStream)
+                }
+            } ?: throw IllegalStateException("Unable to open output stream for $createdUri")
+
+            Log.i(TAG, "Successfully exported media to SAF folder: $createdUri")
+            createdUri
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to save media to SAF folder: ${e.message}", e)
+            null
+        }
+    }
+
+    private fun saveToDownloadsFolder(
+        context: Context,
+        sourceFile: File,
+        fileName: String,
+        title: String,
+        mimeType: String
+    ): Uri? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            return try {
+                val resolver = context.contentResolver
+                val contentValues = ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                    put(MediaStore.MediaColumns.TITLE, title)
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/Droply")
+                    put(MediaStore.MediaColumns.IS_PENDING, 1)
+                    put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
+                }
+                val collectionUri = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                val destinationUri = resolver.insert(collectionUri, contentValues)
+                    ?: throw IllegalStateException("Failed to create MediaStore.Downloads entry")
+
+                resolver.openOutputStream(destinationUri)?.use { outStream ->
+                    FileInputStream(sourceFile).use { inStream ->
+                        inStream.copyTo(outStream)
+                    }
+                }
+                contentValues.clear()
+                contentValues.put(MediaStore.MediaColumns.IS_PENDING, 0)
+                resolver.update(destinationUri, contentValues, null, null)
+                Log.i(TAG, "Successfully exported media to Downloads/Droply: $destinationUri")
+                destinationUri
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to save media to MediaStore.Downloads: ${e.message}", e)
+                null
+            }
+        }
+        return saveToLegacyDownloadsDir(context, sourceFile, fileName, mimeType)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun saveToLegacyDownloadsDir(
+        context: Context,
+        sourceFile: File,
+        fileName: String,
+        mimeType: String
+    ): Uri? {
+        return try {
+            val baseDownloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            val targetDir = File(baseDownloads, "Droply")
+            if (!targetDir.exists()) targetDir.mkdirs()
+
+            var destFile = File(targetDir, fileName)
+            if (destFile.exists()) {
+                val baseName = destFile.nameWithoutExtension
+                val ext = destFile.extension
+                var suffix = 1
+                while (destFile.exists()) {
+                    val candidateName = if (ext.isNotEmpty()) "$baseName ($suffix).$ext" else "$baseName ($suffix)"
+                    destFile = File(targetDir, candidateName)
+                    suffix++
+                }
+            }
+
+            sourceFile.copyTo(destFile, overwrite = false)
+            MediaScannerConnection.scanFile(context, arrayOf(destFile.absolutePath), arrayOf(mimeType), null)
+            Log.i(TAG, "Successfully exported media to legacy Downloads/Droply: ${destFile.absolutePath}")
+            Uri.fromFile(destFile)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to save media to legacy Downloads/Droply: ${e.message}", e)
+            null
+        }
+    }
+
+    private fun saveToMediaStoreCollection(
+        context: Context,
+        sourceFile: File,
+        fileName: String,
+        title: String,
+        isAudioActual: Boolean,
+        mimeType: String
+    ): Uri? {
+        val resolver = context.contentResolver
         return try {
             val contentValues = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
@@ -234,7 +373,12 @@ object StorageHelper {
         }
 
         val typeName = if (isAudio) "Audio" else "Video"
-        val folderName = if (isAudio) "Music/Droply" else "Movies/Droply"
+        val settings = DroplyPreferences.settings.value
+        val folderName = when (settings.downloadLocationMode) {
+            DownloadLocationMode.MEDIA_LIBRARY -> if (isAudio) "Music/Droply" else "Movies/Droply"
+            DownloadLocationMode.DOWNLOADS -> "Downloads/Droply"
+            DownloadLocationMode.CUSTOM -> settings.customFolderLabel.ifBlank { "selected folder" }
+        }
         android.widget.Toast.makeText(
             context,
             "$typeName saved in $folderName. Launching media browser...",

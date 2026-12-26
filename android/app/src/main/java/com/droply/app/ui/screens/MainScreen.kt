@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.droply.app.R
+import com.droply.app.data.DownloadLocationMode
 import com.droply.app.data.models.TaskStatus
 import com.droply.app.engine.UpdateManager
 import com.droply.app.ui.components.*
@@ -61,6 +62,16 @@ fun MainScreen(
     ) { uri ->
         if (uri != null) {
             viewModel.importCookiesUri(context, uri) { ok, message ->
+                Toast.makeText(context, message, if (ok) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    val folderPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            viewModel.setCustomDownloadFolder(context, uri) { ok, message ->
                 Toast.makeText(context, message, if (ok) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
             }
         }
@@ -212,7 +223,7 @@ fun MainScreen(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
-                                            text = "${task.progressPercent.toInt()}% • ${task.speedFormatted.ifBlank { "Calculating..." }} • Tap for details",
+                                            text = "${task.progressPercent.toInt().coerceIn(0, 100)}% • ${task.speedFormatted.ifBlank { "Calculating..." }} • Tap for details",
                                             fontSize = 11.sp,
                                             color = colors.textSecondary
                                         )
@@ -372,6 +383,14 @@ fun MainScreen(
             onDismiss = { viewModel.setSettingsSheetVisible(false) },
             onThemeSelect = { viewModel.setThemeMode(context, it) },
             onEngineChannelSelect = { viewModel.setEngineChannel(context, it) },
+            onDownloadLocationModeSelect = { viewModel.setDownloadLocationMode(context, it) },
+            onPickCustomFolder = {
+                try {
+                    folderPickerLauncher.launch(null)
+                } catch (_: Exception) {
+                    Toast.makeText(context, "Unable to open folder picker on this device.", Toast.LENGTH_SHORT).show()
+                }
+            },
             onEmbedMetadataToggle = { viewModel.setEmbedMetadata(context, it) },
             onDownloadSubtitlesToggle = { viewModel.setDownloadSubtitles(context, it) },
             onSubtitleLangsChange = { viewModel.setSubtitleLangs(context, it) },

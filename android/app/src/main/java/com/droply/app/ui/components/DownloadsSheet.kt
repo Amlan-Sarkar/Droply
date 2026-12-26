@@ -136,7 +136,7 @@ fun DownloadsSheet(
                         ) {
                             val itemProgress = if (task.totalItems > 1) "Item ${task.completedItems} of ${task.totalItems} • " else ""
                             Text(
-                                "$itemProgress${task.progressPercent.toInt()}% • ${task.speedFormatted}",
+                                "$itemProgress${task.progressPercent.toInt().coerceIn(0, 100)}% • ${task.speedFormatted}",
                                 fontSize = 11.sp,
                                 color = colors.textSecondary
                             )
