@@ -1,3 +1,11 @@
 <resources>
     <string name="app_name">Droply</string>
+    <string name="tagline">Universal 4K &amp; Audio Downloader</string>
+    <string name="paste_hint">Paste video, playlist, or batch links (one per line)</string>
+    <string name="fetch_details">Analyze</string>
+    <string name="download_now">Download</string>
+    <string name="select_quality">Select Download Quality</string>
+    <string name="download_progress">Download Progress</string>
+    <string name="notification_channel_name">Active Downloads</string>
+    <string name="notification_channel_desc">Shows real-time progress for active media downloads</string>
 </resources>

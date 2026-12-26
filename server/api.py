@@ -24,10 +24,19 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse, HTMLResponse, StreamingResponse
 
-# Priority import path for self-updated yt-dlp core engine
-_engine_updates = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "Droply", "engine_updates")
-if os.path.isdir(_engine_updates) and _engine_updates not in sys.path:
-    sys.path.insert(0, _engine_updates)
+from engine.win_hardening import apply_windows_hardening, get_app_data_dir, get_config_dir
+apply_windows_hardening()
+
+from engine.runtime_updater import (
+    ensure_deno_installed,
+    get_deno_path,
+    get_ytdlp_version,
+    get_installed_pkg_version,
+    sync_engine_packages,
+    install_ffmpeg_fallback,
+    is_trusted_github_url,
+    VALID_CHANNELS,
+)
 
 try:
     import imageio_ffmpeg
@@ -42,57 +51,12 @@ def _get_ytdlp_version() -> str:
     global _cached_ytdlp_version
     if _cached_ytdlp_version and _cached_ytdlp_version != "unknown":
         return _cached_ytdlp_version
-
-    version_found = "unknown"
-
-    # 1. Try yt_dlp.version directly
-    try:
-        from yt_dlp.version import __version__
-        if __version__ and __version__.lower() != "installed":
-            version_found = __version__
-    except Exception:
-        pass
-
-    # 2. Try get_yt_dlp() provider
-    if version_found == "unknown":
-        try:
-            from engine.providers.ytdlp_provider import get_yt_dlp
-            yt_mod = get_yt_dlp()
-            v = getattr(yt_mod, "__version__", None)
-            if v and str(v).lower() != "installed":
-                version_found = str(v)
-            else:
-                v = getattr(getattr(yt_mod, "version", None), "__version__", None)
-                if v and str(v).lower() != "installed":
-                    version_found = str(v)
-        except Exception:
-            pass
-
-    # 3. Try importlib.metadata
-    if version_found == "unknown":
-        try:
-            import importlib.metadata
-            v = importlib.metadata.version("yt-dlp")
-            if v:
-                version_found = v
-        except Exception:
-            pass
-
-    # 4. Try pkg_resources
-    if version_found == "unknown":
-        try:
-            import pkg_resources
-            v = pkg_resources.get_distribution("yt-dlp").version
-            if v:
-                version_found = str(v)
-        except Exception:
-            pass
-
-    _cached_ytdlp_version = version_found
+    v = get_ytdlp_version()
+    _cached_ytdlp_version = v
     return _cached_ytdlp_version
 
 from engine.providers.registry import registry
-from engine.providers.ytdlp_provider import humanize_error
+from engine.providers.ytdlp_provider import humanize_error, clear_media_info_cache, YtDlpProvider
 from engine.settings_manager import settings_manager
 from engine.history_manager import history_manager
 from engine.queue_manager import queue_manager, DownloadTask
@@ -101,7 +65,8 @@ from engine.file_manager import (
     open_in_folder,
     open_file,
     get_default_download_dir,
-    resolve_existing_path
+    resolve_existing_path,
+    is_safe_subpath,
 )
 
 
@@ -138,10 +103,37 @@ async def lifespan(app: FastAPI):
                 asyncio.run_coroutine_threadsafe(_dispatch_sse_event(data), loop)
 
     queue_manager.add_listener(on_queue_event)
-    yield
+
+    # Background self-healing checks (Deno 30-day refresh, yt-dlp/EJS 24h sync)
+    def _bg_runtime_maintenance():
+        try:
+            ensure_deno_installed(check_update=True)
+        except Exception:
+            pass
+        try:
+            res = sync_engine_packages(force=False)
+            if res.get("status") == "success" and not res.get("already_up_to_date", True):
+                global _cached_ytdlp_version
+                _cached_ytdlp_version = None
+                clear_media_info_cache()
+        except Exception:
+            pass
+
+    loop.run_in_executor(None, _bg_runtime_maintenance)
+    try:
+        yield
+    finally:
+        queue_manager.remove_listener(on_queue_event)
 
 
-app = FastAPI(title="Droply API", version="1.0.0", lifespan=lifespan)
+app = FastAPI(
+    title="Droply API",
+    version="1.0.0",
+    lifespan=lifespan,
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
+)
 
 # Restrict CORS to localhost and local webview origins
 app.add_middleware(
@@ -163,6 +155,14 @@ app.add_middleware(
 @app.middleware("http")
 async def security_and_auth_middleware(request: Request, call_next):
     path = request.url.path
+
+    # 0. Host header validation (localhost / testserver only)
+    host = request.headers.get("host", "").strip().lower()
+    if host and not re.match(r"^(127\.0\.0\.1|localhost|testserver)(:\d+)?$", host):
+        return JSONResponse(
+            status_code=status.HTTP_403_FORBIDDEN,
+            content={"error": "Forbidden", "detail": f"Host '{host}' is not authorized."}
+        )
 
     # 1. Cross-Site Attack Protection (Sec-Fetch-Site check)
     sec_fetch = request.headers.get("sec-fetch-site", "").lower()
@@ -192,8 +192,6 @@ async def security_and_auth_middleware(request: Request, call_next):
     public_paths = (
         "/api/auth/token",
         "/api/system/status-public",
-        "/docs",
-        "/openapi.json",
         "/favicon.ico",
         "/",
     )
@@ -206,6 +204,9 @@ async def security_and_auth_middleware(request: Request, call_next):
             )
 
     response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     return response
 
 
@@ -462,12 +463,15 @@ async def analyze_url(req: AnalyzeRequest):
         friendly = "Unable to analyze media at this URL."
         suggestion = "Make sure the URL is accessible and the media is public."
         technical = err_str
+        err_code = "UNKNOWN"
+        err_source = "platform"
         if "|SPLIT|" in err_str:
             parts = err_str.split("|SPLIT|")
             friendly = parts[0]
-            if len(parts) >= 3:
-                suggestion = parts[1]
-                technical = parts[2]
+            if len(parts) >= 5:
+                suggestion, technical, err_code, err_source = parts[1], parts[2], parts[3], parts[4]
+            elif len(parts) >= 3:
+                suggestion, technical = parts[1], parts[2]
             else:
                 technical = parts[1]
         elif hasattr(e, "detail"):
@@ -475,7 +479,9 @@ async def analyze_url(req: AnalyzeRequest):
         return JSONResponse(status_code=422, content={
             "error_friendly": friendly,
             "error_suggestion": suggestion,
-            "error_technical": technical
+            "error_technical": technical,
+            "error_code": err_code,
+            "error_source": err_source,
         })
 
 
@@ -525,18 +531,23 @@ async def extract_playlist_api(req: AnalyzeRequest):
         friendly = "Unable to extract playlist."
         suggestion = "Make sure the playlist is public and accessible."
         technical = err_str
+        err_code = "UNKNOWN"
+        err_source = "platform"
         if "|SPLIT|" in err_str:
             parts = err_str.split("|SPLIT|")
             friendly = parts[0]
-            if len(parts) >= 3:
-                suggestion = parts[1]
-                technical = parts[2]
+            if len(parts) >= 5:
+                suggestion, technical, err_code, err_source = parts[1], parts[2], parts[3], parts[4]
+            elif len(parts) >= 3:
+                suggestion, technical = parts[1], parts[2]
             else:
                 technical = parts[1]
         return JSONResponse(status_code=422, content={
             "error_friendly": friendly,
             "error_suggestion": suggestion,
-            "error_technical": technical
+            "error_technical": technical,
+            "error_code": err_code,
+            "error_source": err_source,
         })
 
 
@@ -748,29 +759,21 @@ def is_safe_disk_path(candidate_path: str) -> bool:
     if not candidate_path:
         return False
     try:
-        resolved = os.path.realpath(os.path.abspath(candidate_path))
-        download_dir = os.path.realpath(os.path.abspath(settings_manager.get("download_dir", get_default_download_dir())))
-        default_dir = os.path.realpath(os.path.abspath(get_default_download_dir()))
-        temp_dir = os.path.realpath(os.path.abspath(tempfile.gettempdir()))
-        dot_droply = os.path.realpath(os.path.abspath(str(Path.home() / ".droply")))
-        localappdata = os.path.realpath(os.path.abspath(os.environ.get("LOCALAPPDATA", str(Path.home()))))
-
-        allowed_prefixes = [download_dir, default_dir, temp_dir, dot_droply, localappdata]
-
+        allowed_prefixes = [
+            settings_manager.get("download_dir", get_default_download_dir()),
+            get_default_download_dir(),
+            tempfile.gettempdir(),
+            str(get_config_dir()),
+            str(get_app_data_dir()),
+        ]
         for task in queue_manager.get_all_tasks():
             if task.get("file_path"):
-                allowed_prefixes.append(os.path.realpath(os.path.abspath(task["file_path"])))
+                allowed_prefixes.append(task["file_path"])
         for record in history_manager.get_all():
             if record.get("file_path"):
-                allowed_prefixes.append(os.path.realpath(os.path.abspath(record["file_path"])))
+                allowed_prefixes.append(record["file_path"])
 
-        for prefix in allowed_prefixes:
-            try:
-                if resolved == prefix or os.path.commonpath([resolved, prefix]) == prefix:
-                    return True
-            except ValueError:
-                continue
-        return False
+        return is_safe_subpath(candidate_path, allowed_prefixes)
     except Exception:
         return False
 
@@ -917,9 +920,15 @@ async def get_available_browsers():
             ]
         }
         
+        def _safe_exists(p: Path) -> bool:
+            try:
+                return p.exists()
+            except OSError:
+                return False
+
         installed = []
         for b, cands in path_map.items():
-            if any(p.exists() for p in cands):
+            if any(_safe_exists(p) for p in cands):
                 installed.append(b)
 
         return {
@@ -930,6 +939,25 @@ async def get_available_browsers():
     return await loop.run_in_executor(None, _probe)
 
 
+MAX_COOKIE_SIZE = 2 * 1024 * 1024  # 2 MB limit
+
+
+def is_valid_netscape_cookie_file(content: str) -> bool:
+    """Validates that text conforms to Netscape HTTP Cookie File format."""
+    lines = [line.strip() for line in (content or "").splitlines() if line.strip()]
+    if not lines:
+        return False
+    if any(line.startswith("# Netscape HTTP Cookie File") or line.startswith("# HTTP Cookie File") for line in lines[:5]):
+        return True
+    valid_records = 0
+    for line in lines:
+        if line.startswith("#"):
+            continue
+        if len(line.split("\t")) == 7:
+            valid_records += 1
+    return valid_records > 0
+
+
 class CookieUploadRequest(BaseModel):
     content: str = Field(..., max_length=5000000)
 
@@ -937,13 +965,20 @@ class CookieUploadRequest(BaseModel):
 @app.post("/api/auth/cookies/upload")
 async def upload_cookie_content(req: CookieUploadRequest):
     """
-    Saves uploaded Netscape cookies.txt directly to ~/.droply/cookies.txt and activates it.
+    Validates Netscape format & size, then saves cookies.txt to ~/.droply/cookies.txt.
     """
     content = req.content.strip()
     if not content:
         raise HTTPException(status_code=400, detail="Empty cookie content provided.")
+    if len(content.encode("utf-8")) > MAX_COOKIE_SIZE:
+        raise HTTPException(status_code=413, detail="Cookie file exceeds maximum allowed size of 2 MB.")
+    if not is_valid_netscape_cookie_file(content):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid cookie format. File must be Netscape format (# Netscape HTTP Cookie File or 7 tab-separated fields)."
+        )
 
-    target_dir = Path.home() / ".droply"
+    target_dir = get_config_dir()
     target_dir.mkdir(parents=True, exist_ok=True)
     target_file = target_dir / "cookies.txt"
 
@@ -951,11 +986,26 @@ async def upload_cookie_content(req: CookieUploadRequest):
         f.write(content)
 
     settings_manager.update({"cookie_file": str(target_file)})
+    clear_media_info_cache()
     return {
         "status": "success",
         "cookie_file": str(target_file),
         "size": len(content)
     }
+
+
+@app.delete("/api/auth/cookies")
+async def delete_cookies_endpoint():
+    """Deletes stored cookies.txt and clears cookie_file setting."""
+    target_file = get_config_dir() / "cookies.txt"
+    if target_file.exists():
+        try:
+            target_file.unlink()
+        except Exception:
+            pass
+    settings_manager.update({"cookie_file": ""})
+    clear_media_info_cache()
+    return {"status": "success", "message": "cookies.txt removed."}
 
 
 def _load_app_version():
@@ -980,7 +1030,7 @@ def _load_app_version():
                         return ver if ver.startswith("v") else f"v{ver}"
             except Exception:
                 pass
-    return "v1.4.4"
+    return "v1.4.5"
 
 
 APP_VERSION = _load_app_version()
@@ -1028,6 +1078,12 @@ class InstallerDownloadManager:
     def _download_worker(self, url: str, gen: int):
         import time
         import urllib.request
+        if not is_trusted_github_url(url):
+            with self._lock:
+                if self._current_gen == gen:
+                    self.status = "error"
+                    self.error_message = "Untrusted update download source rejected."
+            return
         resp = None
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "Droply-App"})
@@ -1114,21 +1170,16 @@ class DownloadInstallerRequest(BaseModel):
 
 @app.get("/api/system/status")
 async def system_status():
-    base_dir = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
-    bundled = base_dir / "bin" / "ffmpeg.exe"
-    ffmpeg_exe = str(bundled) if bundled.exists() else None
-    if not ffmpeg_exe and imageio_ffmpeg is not None:
-        try:
-            ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
-        except Exception:
-            pass
+    ffmpeg_exe = YtDlpProvider()._locate_ffmpeg()
+    deno_exe = get_deno_path()
 
     cookie_path = None
     custom_c = settings_manager.get("cookie_file")
+    cfg_cookie = get_config_dir() / "cookies.txt"
     if custom_c and os.path.exists(custom_c) and os.path.getsize(custom_c) > 0:
         cookie_path = custom_c
-    elif (Path.home() / ".droply" / "cookies.txt").exists() and (Path.home() / ".droply" / "cookies.txt").stat().st_size > 0:
-        cookie_path = str(Path.home() / ".droply" / "cookies.txt")
+    elif cfg_cookie.exists() and cfg_cookie.stat().st_size > 0:
+        cookie_path = str(cfg_cookie)
     elif (Path.cwd() / "cookies.txt").exists() and (Path.cwd() / "cookies.txt").stat().st_size > 0:
         cookie_path = str(Path.cwd() / "cookies.txt")
 
@@ -1139,7 +1190,11 @@ async def system_status():
         "app_version": APP_VERSION,
         "ffmpeg_ready": bool(ffmpeg_exe and os.path.exists(ffmpeg_exe)),
         "ffmpeg_path": ffmpeg_exe,
+        "deno_ready": bool(deno_exe and os.path.exists(deno_exe)),
+        "deno_path": deno_exe,
         "ytdlp_version": _get_ytdlp_version(),
+        "ytdlp_ejs_version": get_installed_pkg_version("yt-dlp-ejs"),
+        "engine_channel": settings_manager.get("engine_channel", "stable"),
         "default_dir": settings_manager.get("download_dir", get_default_download_dir()),
         "python_version": sys.version.split()[0],
         "cookies_ready": cookies_ready,
@@ -1354,110 +1409,139 @@ async def install_and_restart_endpoint():
     return {"status": "success", "message": "Installer launched. Restarting Droply..."}
 
 
+class EngineChannelRequest(BaseModel):
+    channel: str = Field(..., max_length=20)
+
+
+@app.get("/api/system/engine-channel")
+async def get_engine_channel_endpoint():
+    return {
+        "channel": settings_manager.get("engine_channel", "stable"),
+        "ytdlp_version": _get_ytdlp_version(),
+        "ytdlp_ejs_version": get_installed_pkg_version("yt-dlp-ejs"),
+        "deno_ready": bool(get_deno_path()),
+    }
+
+
+@app.post("/api/system/engine-channel")
+async def set_engine_channel_endpoint(req: EngineChannelRequest):
+    ch = req.channel.strip().lower()
+    if ch not in VALID_CHANNELS:
+        raise HTTPException(status_code=400, detail="Engine channel must be 'stable' or 'nightly'.")
+    settings_manager.update({"engine_channel": ch})
+    clear_media_info_cache()
+    return {"status": "success", "channel": ch}
+
+
+@app.post("/api/system/install-ffmpeg")
+async def install_ffmpeg_endpoint():
+    loop = asyncio.get_running_loop()
+    result = await loop.run_in_executor(None, install_ffmpeg_fallback)
+    if result.get("status") != "success":
+        raise HTTPException(status_code=500, detail=result.get("message", "FFmpeg install failed."))
+    return result
+
+
 @app.post("/api/system/update-ytdlp")
-async def update_ytdlp_endpoint():
-    loop = asyncio.get_event_loop()
+async def update_ytdlp_endpoint(channel: Optional[str] = None):
+    loop = asyncio.get_running_loop()
 
     def _run_update():
-        import json
-        import urllib.request
-        import zipfile
-        import tempfile
-        import importlib
-
-        try:
-            current_ver = _get_ytdlp_version()
-
-            # 1. Query latest version info from PyPI
-            req = urllib.request.Request(
-                "https://pypi.org/pypi/yt-dlp/json",
-                headers={"User-Agent": "Droply-Updater"}
-            )
-            with urllib.request.urlopen(req, timeout=15) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-
-            latest_ver = str(data.get("info", {}).get("version", "")).strip()
-            if not latest_ver:
-                return {"status": "error", "message": "Could not verify latest yt-dlp version from PyPI."}
-
-            clean_latest = latest_ver.lstrip('v')
-            clean_curr = current_ver.strip().lstrip('v')
-
-            if clean_latest == clean_curr:
-                return {
-                    "status": "success",
-                    "already_up_to_date": True,
-                    "message": f"yt-dlp core engine is already up to date ({current_ver}).",
-                    "version": current_ver
-                }
-
-            # 2. Locate pure Python wheel package
-            wheel_url = None
-            for file_info in data.get("urls", []):
-                fname = file_info.get("filename", "")
-                if fname.endswith(".whl") and "none-any" in fname:
-                    wheel_url = file_info.get("url")
-                    break
-
-            if not wheel_url:
-                for file_info in data.get("urls", []):
-                    if file_info.get("filename", "").endswith(".whl"):
-                        wheel_url = file_info.get("url")
-                        break
-
-            if not wheel_url:
-                return {"status": "error", "message": f"No wheel package found for yt-dlp {latest_ver}."}
-
-            # 3. Download wheel and extract yt_dlp directly into local engine_updates directory
-            updates_base = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "Droply", "engine_updates")
-            os.makedirs(updates_base, exist_ok=True)
-
-            with tempfile.TemporaryDirectory() as tmp_dir:
-                tmp_whl = os.path.join(tmp_dir, "ytdlp_update.whl")
-                urllib.request.urlretrieve(wheel_url, tmp_whl)
-
-                with zipfile.ZipFile(tmp_whl, "r") as zf:
-                    for member in zf.infolist():
-                        if member.filename.startswith("yt_dlp/") or member.filename.startswith("yt_dlp\\"):
-                            zf.extract(member, updates_base)
-
-            # 4. Ensure path priority and reload yt_dlp in memory
-            if updates_base not in sys.path:
-                sys.path.insert(0, updates_base)
-
-            importlib.invalidate_caches()
-            global _cached_ytdlp_version
+        global _cached_ytdlp_version
+        res = sync_engine_packages(force=True, channel=channel)
+        if res.get("status") == "success":
             _cached_ytdlp_version = None
-            try:
-                import yt_dlp.version  # type: ignore
-                importlib.reload(yt_dlp.version)
-            except Exception:
-                pass
-            from engine.providers.ytdlp_provider import get_yt_dlp
-            yt_mod = get_yt_dlp()
-            importlib.reload(yt_mod)
-            new_ver = _get_ytdlp_version()
-            clean_new = new_ver.strip().lstrip('v')
+            clear_media_info_cache()
+        return res
 
-            if clean_curr == clean_new or clean_latest == clean_new:
-                return {
-                    "status": "success",
-                    "already_up_to_date": True,
-                    "message": f"yt-dlp core engine is already up to date ({new_ver}).",
-                    "version": new_ver
-                }
+    return await loop.run_in_executor(None, _run_update)
 
-            return {
-                "status": "success",
-                "already_up_to_date": False,
-                "message": f"Updated yt-dlp core from {current_ver} to {new_ver}!",
-                "version": new_ver
-            }
-        except Exception as e:
-            return {"status": "error", "message": f"Engine update failed: {str(e)}"}
 
-    result = await loop.run_in_executor(None, _run_update)
-    return result
+_VIDEO_EXTS = {".mp4", ".mkv", ".webm", ".mov", ".avi", ".m4v"}
+_AUDIO_EXTS = {".mp3", ".m4a", ".wav", ".opus", ".flac", ".ogg"}
+
+
+@app.get("/api/library/files")
+async def list_library_files():
+    """Lists media files present in the active download directory and 1-level playlist subfolders."""
+    root = Path(settings_manager.get("download_dir", get_default_download_dir())).resolve()
+
+    # Cross-reference thumbnails and platform metadata from download history
+    meta_by_path: Dict[str, Dict[str, Any]] = {}
+    meta_by_name: Dict[str, Dict[str, Any]] = {}
+    for rec in history_manager.get_all():
+        fp = rec.get("file_path")
+        thumb = rec.get("thumbnail") or ""
+        plat = rec.get("platform") or ""
+        if not (thumb or plat):
+            continue
+        info = {"thumbnail": thumb, "platform": plat}
+        if fp:
+            norm_fp = os.path.normcase(os.path.abspath(str(fp)))
+            meta_by_path.setdefault(norm_fp, info)
+            meta_by_name.setdefault(os.path.basename(norm_fp), info)
+
+    items = []
+    scan_dirs = [root]
+    if root.exists():
+        try:
+            for entry in root.iterdir():
+                if entry.is_dir():
+                    scan_dirs.append(entry)
+        except Exception:
+            pass
+
+    for d in scan_dirs:
+        folder_label = "" if d == root else d.name
+        try:
+            for f in d.iterdir():
+                if not f.is_file():
+                    continue
+                ext = f.suffix.lower()
+                if ext in _VIDEO_EXTS:
+                    kind = "video"
+                elif ext in _AUDIO_EXTS:
+                    kind = "audio"
+                else:
+                    continue
+                st = f.stat()
+                resolved_str = str(f.resolve())
+                norm_key = os.path.normcase(resolved_str)
+                hist_meta = meta_by_path.get(norm_key) or meta_by_name.get(f.name.lower(), {})
+                items.append({
+                    "path": resolved_str,
+                    "name": f.name,
+                    "folder": folder_label,
+                    "ext": ext.lstrip("."),
+                    "kind": kind,
+                    "size_bytes": st.st_size,
+                    "modified_ms": int(st.st_mtime * 1000),
+                    "thumbnail": hist_meta.get("thumbnail", ""),
+                    "platform": hist_meta.get("platform", ""),
+                })
+        except Exception:
+            continue
+
+    items.sort(key=lambda x: x["modified_ms"], reverse=True)
+    return {
+        "download_dir": str(root),
+        "total_count": len(items),
+        "total_bytes": sum(i["size_bytes"] for i in items),
+        "items": items,
+    }
+
+
+@app.delete("/api/library/file")
+async def delete_library_file(path: str):
+    """Deletes a downloaded media file inside the active download directory (traversal-safe)."""
+    root = Path(settings_manager.get("download_dir", get_default_download_dir())).resolve()
+    target = Path(path).resolve()
+    if not target.exists() or not target.is_file():
+        raise HTTPException(status_code=404, detail="File not found.")
+    if not is_safe_subpath(target, root):
+        raise HTTPException(status_code=403, detail="Refused to delete file outside the download directory.")
+    target.unlink()
+    return {"status": "success", "deleted": str(target)}
 
 
 

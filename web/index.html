@@ -31,7 +31,7 @@
         <div class="brand-text">
           <span class="brand-name">Drop<span class="gradient-text">ly</span><span class="brand-paw">🐾</span></span>
         </div>
-        <span class="desktop-pill-badge pill-version" id="header-version-pill">v1.4.4</span>
+        <span class="desktop-pill-badge pill-version" id="header-version-pill">v1.4.5</span>
         <span class="desktop-pill-badge pill-engine" id="header-engine-pill">Engine Core</span>
       </div>
 
@@ -197,6 +197,48 @@
               </div>
             </div>
 
+            <!-- Inline Auth & Engine Quick Bar -->
+            <div class="quick-engine-bar" id="quick-engine-bar">
+              <div class="quick-control-group">
+                <label for="quick-cookie-browser">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                  <span>Auth / Cookies</span>
+                </label>
+                <select id="quick-cookie-browser" class="compact-select" title="Choose browser cookies or cookies.txt for age-restricted or protected videos">
+                  <option value="none">None (Public)</option>
+                  <option value="chrome">Chrome</option>
+                  <option value="edge">Microsoft Edge</option>
+                  <option value="brave">Brave</option>
+                  <option value="firefox">Firefox</option>
+                  <option value="opera">Opera</option>
+                  <option value="vivaldi">Vivaldi</option>
+                  <option value="file">cookies.txt File</option>
+                </select>
+              </div>
+              <div class="quick-control-group">
+                <label for="quick-engine-channel">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13"><polygon points="13 2 3 14 12 14 11 22 21 12 12 12 13 2"></polygon></svg>
+                  <span>Engine</span>
+                </label>
+                <select id="quick-engine-channel" class="compact-select" title="yt-dlp engine update channel">
+                  <option value="stable">Stable</option>
+                  <option value="nightly">Nightly (Fastest Fixes)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Non-intrusive Clipboard Detection Pill -->
+            <div class="clipboard-detect-pill" id="clipboard-detect-pill" style="display: none;">
+              <div class="clipboard-pill-info">
+                <span class="clipboard-pill-badge">Link Detected</span>
+                <span class="clipboard-pill-url" id="clipboard-pill-url"></span>
+              </div>
+              <div class="clipboard-pill-actions">
+                <button class="primary-btn btn-sm" id="btn-clipboard-analyze">Paste &amp; Analyze</button>
+                <button class="icon-btn-close" id="btn-clipboard-dismiss" title="Dismiss">×</button>
+              </div>
+            </div>
+
             <!-- Bottom Trust Badge Row -->
             <div class="droply-trust-bar">
               <div class="trust-badge-container">
@@ -239,12 +281,22 @@
               </svg>
             </div>
             <div class="error-body">
+              <div class="error-meta-badges" id="error-meta-badges" style="display: none;">
+                <span class="error-source-badge" id="error-source-badge">Engine</span>
+                <span class="error-code-chip" id="error-code-chip">UNKNOWN</span>
+              </div>
               <h3 id="error-friendly-text">Unable to download media from this source</h3>
               <p class="error-suggestion" id="error-suggestion">Make sure the URL is accessible and the media is public.</p>
               
               <div class="error-action-row" id="error-action-row" style="display: none; margin-top: 8px;">
-                <button class="secondary-btn btn-sm" id="btn-error-cookie-settings" style="font-size: 12px; padding: 4px 12px;">
-                  Configure Cookies in Settings
+                <button class="secondary-btn btn-sm" id="btn-error-cookie-settings" style="display: none; font-size: 12px; padding: 4px 12px;">
+                  Configure Cookies
+                </button>
+                <button class="secondary-btn btn-sm" id="btn-error-update-engine" style="display: none; font-size: 12px; padding: 4px 12px;">
+                  Update Engine &amp; Retry
+                </button>
+                <button class="secondary-btn btn-sm" id="btn-error-install-ffmpeg" style="display: none; font-size: 12px; padding: 4px 12px;">
+                  1-Click Install FFmpeg
                 </button>
               </div>
 
@@ -545,6 +597,18 @@
               </svg>
               <input type="text" id="hist-search-input" placeholder="Search downloaded titles, filenames..." />
             </div>
+
+            <div class="library-filter-bar">
+              <div class="library-segmented" role="tablist" aria-label="Library view">
+                <button class="lib-tab-btn active" id="btn-lib-view-history" data-view="history">History</button>
+                <button class="lib-tab-btn" id="btn-lib-view-files" data-view="files">Files on Disk</button>
+              </div>
+              <div class="library-kind-pills">
+                <button class="kind-pill-btn active" data-kind="all">All</button>
+                <button class="kind-pill-btn" data-kind="video">Video</button>
+                <button class="kind-pill-btn" data-kind="audio">Audio</button>
+              </div>
+            </div>
             
             <div class="history-actions-group">
               <button class="secondary-btn btn-sm" id="btn-hist-open-folder">
@@ -687,6 +751,63 @@
                 </div>
               </div>
 
+              <!-- 6b. Embed Metadata -->
+              <div class="setting-item">
+                <div class="setting-info">
+                  <label>Embed Metadata &amp; Cover Art</label>
+                  <span>Write title, artist, album tags, and thumbnail artwork into downloaded media.</span>
+                </div>
+                <div class="setting-control">
+                  <label class="toggle-switch">
+                    <input type="checkbox" id="setting-embed-metadata" checked />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+              </div>
+
+              <!-- 6c. Subtitles -->
+              <div class="setting-item">
+                <div class="setting-info">
+                  <label>Download Subtitles</label>
+                  <span>Downloads &amp; embeds closed captions into video files when available.</span>
+                </div>
+                <div class="setting-control subtitle-setting-control">
+                  <select id="setting-subtitle-langs" class="custom-select compact-lang-select" title="Preferred subtitle language">
+                    <option value="en">English (en)</option>
+                    <option value="en,en-US">English All (en-US)</option>
+                    <option value="all">All Available</option>
+                    <option value="hi">Hindi (hi)</option>
+                    <option value="es">Spanish (es)</option>
+                    <option value="fr">French (fr)</option>
+                    <option value="de">German (de)</option>
+                    <option value="ja">Japanese (ja)</option>
+                    <option value="ko">Korean (ko)</option>
+                    <option value="zh-Hans,zh-Hant">Chinese (zh)</option>
+                    <option value="ar">Arabic (ar)</option>
+                    <option value="pt">Portuguese (pt)</option>
+                    <option value="ru">Russian (ru)</option>
+                  </select>
+                  <label class="toggle-switch">
+                    <input type="checkbox" id="setting-download-subtitles" />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+              </div>
+
+              <!-- 6d. Engine Channel -->
+              <div class="setting-item">
+                <div class="setting-info">
+                  <label>Engine Update Channel</label>
+                  <span>Use Stable releases or Nightly builds for fastest site extractor fixes.</span>
+                </div>
+                <div class="setting-control">
+                  <select id="setting-engine-channel" class="custom-select">
+                    <option value="stable">Stable</option>
+                    <option value="nightly">Nightly (Bleeding Edge)</option>
+                  </select>
+                </div>
+              </div>
+
               <!-- 7. Browser Profile Session Extraction (Option 1) -->
               <div class="setting-item">
                 <div class="setting-info">
@@ -759,6 +880,10 @@
                 <span class="diag-val" id="diag-ffmpeg">Local Bundled v7.1</span>
               </div>
               <div class="diag-item">
+                <span class="diag-label">JS Runtime (Deno):</span>
+                <span class="diag-val" id="diag-deno">Checking...</span>
+              </div>
+              <div class="diag-item">
                 <span class="diag-label">Runtime Engine:</span>
                 <span class="diag-val" id="diag-python">Python 3.11 Local</span>
               </div>
@@ -806,7 +931,7 @@
           <div class="update-version-card">
             <div class="ver-col">
               <span class="ver-label">INSTALLED VERSION</span>
-              <span class="ver-value" id="update-cur-ver">v1.4.4</span>
+              <span class="ver-value" id="update-cur-ver">v1.4.5</span>
             </div>
             <div class="ver-arrow">➔</div>
             <div class="ver-col">

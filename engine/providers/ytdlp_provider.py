@@ -1,36 +1,46 @@
 """
 Droply - Universal yt-dlp Provider
-Harnesses yt-dlp and local FFmpeg to extract metadata, detect qualities,
-merge video/audio streams, and convert audio formats across hundreds of platforms.
+Harnesses yt-dlp, Deno JS runtime, curl_cffi, and local FFmpeg to extract metadata,
+detect qualities, merge video/audio streams, and convert audio formats across 1,000+ platforms.
 """
 
 import os
 import re
 import sys
+import copy
 import time
 import shutil
+import logging
+import importlib
+import threading
 from pathlib import Path
 from typing import List, Dict, Any, Callable, Optional
 from urllib.parse import urlparse
 
+from .base import BaseProvider, MediaMetadata, MediaFormat, ProviderCapabilities
+from ..file_manager import sanitize_filename, get_unique_filename, format_bytes, format_seconds, resolve_existing_path
+from ..runtime_updater import get_deno_path, get_bin_dir, sync_engine_packages
+from ..win_hardening import patch_ytdlp_jsruntime
+
+logger = logging.getLogger("Droply.YtDlpProvider")
+
 _yt_dlp = None
+
 
 def get_yt_dlp():
     """Lazy loader for yt-dlp to dramatically accelerate application cold boot."""
     global _yt_dlp
     if _yt_dlp is None:
         import yt_dlp
+        patch_ytdlp_jsruntime()
         _yt_dlp = yt_dlp
     return _yt_dlp
+
 
 try:
     import imageio_ffmpeg
 except ImportError:
     imageio_ffmpeg = None
-
-
-from .base import BaseProvider, MediaMetadata, MediaFormat, ProviderCapabilities
-from ..file_manager import sanitize_filename, get_unique_filename, format_bytes, format_seconds, resolve_existing_path
 
 
 PLATFORM_PATTERNS = [
@@ -46,84 +56,203 @@ PLATFORM_PATTERNS = [
     (r'dailymotion\.com', 'Dailymotion'),
     (r'pinterest\.com', 'Pinterest'),
     (r'bandcamp\.com', 'Bandcamp'),
-    (r'bilibili\.com', 'Bilibili'),
+    (r'bilibili\.com|b23\.tv', 'Bilibili'),
     (r'threads\.net', 'Threads'),
     (r'bluesky\.app|bsky\.app', 'Bluesky'),
 ]
 
+# Thread-safe 5-minute TTL cache for metadata extraction
+_MEDIA_INFO_CACHE: Dict[str, tuple[float, MediaMetadata]] = {}
+_CACHE_LOCK = threading.Lock()
+_CACHE_TTL_SECONDS = 300.0
+_MAX_PLAYLIST_ITEMS = 500
 
-def humanize_error(raw_err: str) -> Dict[str, str]:
+
+def clear_media_info_cache() -> None:
+    """Clears cached media metadata."""
+    with _CACHE_LOCK:
+        _MEDIA_INFO_CACHE.clear()
+
+
+def is_youtube_url(url: str) -> bool:
+    u = (url or "").lower()
+    return "youtube.com" in u or "youtu.be" in u
+
+
+def map_ytdlp_error(raw_err: Any) -> Dict[str, str]:
     """
-    Transforms raw yt-dlp error into a friendly message, actionable suggestion, and technical details.
+    Transforms raw yt-dlp error into a structured diagnostic payload:
+    {code, friendly, suggestion, technical, source}.
     """
-    err = str(raw_err).lower()
-    
+    raw_str = str(raw_err)
+    clean = re.sub(r'\x1b\[[0-9;]*[a-zA-Z]', '', raw_str).strip()
+    err = clean.lower()
+
     if "requested format is not available" in err:
         return {
+            "code": "FORMAT_UNAVAILABLE",
             "friendly": "The requested video format or quality is not available from the source.",
             "suggestion": "Try selecting a different resolution (e.g. 1080p, 720p) or an audio-only format.",
-            "technical": str(raw_err)
+            "technical": raw_str,
+            "source": "platform",
         }
     if "drm" in err or "protected" in err:
         return {
+            "code": "DRM_PROTECTED",
             "friendly": "This media is protected by DRM (Digital Rights Management) and cannot be downloaded.",
             "suggestion": "DRM-encrypted media streams cannot be decrypted.",
-            "technical": str(raw_err)
+            "technical": raw_str,
+            "source": "platform",
         }
-    if "confirm you're not a bot" in err or "not a bot" in err or "bot verification" in err:
+    if "confirm you're not a bot" in err or "not a bot" in err or "bot verification" in err or "sign in to confirm" in err:
         return {
+            "code": "BOT_CHECK",
             "friendly": "YouTube anti-bot verification challenge triggered.",
-            "suggestion": "YouTube is challenging automated requests from this network. Add your browser cookies (cookies.txt) in Droply Settings or place it into ~/.droply/cookies.txt to bypass this check.",
-            "technical": str(raw_err)
+            "suggestion": "YouTube is challenging automated requests from this network. Select a signed-in browser or upload cookies.txt in Droply Settings (~/.droply/cookies.txt) to bypass this check.",
+            "technical": raw_str,
+            "source": "platform",
+        }
+    if "private video" in err or "this video is private" in err:
+        return {
+            "code": "PRIVATE_VIDEO",
+            "friendly": "This media is private or requires account login to view.",
+            "suggestion": "Make sure the URL is accessible and the media is public, or provide session cookies in Settings.",
+            "technical": raw_str,
+            "source": "platform",
+        }
+    if "age-restricted" in err or "confirm your age" in err or "sign in to view" in err:
+        return {
+            "code": "AGE_RESTRICTED",
+            "friendly": "This media is age-restricted and requires an authenticated account.",
+            "suggestion": "Select your signed-in browser or provide cookies.txt in Settings to authenticate locally.",
+            "technical": raw_str,
+            "source": "platform",
+        }
+    if "members-only" in err or "members only" in err or "join this channel" in err:
+        return {
+            "code": "MEMBERS_ONLY",
+            "friendly": "This video is restricted to channel members only.",
+            "suggestion": "If you are a member, select your signed-in browser or cookies.txt in Settings.",
+            "technical": raw_str,
+            "source": "platform",
         }
     if "video is unavailable" in err or "this video is unavailable" in err or "unavailable" in err:
         return {
+            "code": "UNAVAILABLE",
             "friendly": "This media is unavailable.",
             "suggestion": "Please check the URL for typos (such as digit '0' vs letter 'O') or verify that the video has not been deleted or restricted.",
-            "technical": str(raw_err)
+            "technical": raw_str,
+            "source": "platform",
         }
-    if "private video" in err or "sign in" in err or "login" in err:
+    if "sign in" in err or "login" in err:
         return {
+            "code": "PRIVATE_VIDEO",
             "friendly": "This media is private or requires account login to view.",
             "suggestion": "Make sure the URL is accessible and the media is public, or provide session cookies in Settings.",
-            "technical": str(raw_err)
+            "technical": raw_str,
+            "source": "platform",
         }
-    if "403" in err or "forbidden" in err:
+    if "is a live stream" in err or "live event will begin" in err or "premieres in" in err or "live event has ended" in err:
         return {
-            "friendly": "Download unavailable. The source server rejected the request (403 Forbidden).",
-            "suggestion": "The server temporarily blocked the request or the streaming token expired. Try again in a moment.",
-            "technical": str(raw_err)
+            "code": "LIVE_STREAM",
+            "friendly": "This media is currently streaming live or is an upcoming premiere.",
+            "suggestion": "Wait until the live broadcast ends and the full recording is published.",
+            "technical": raw_str,
+            "source": "platform",
+        }
+    if "http error 429" in err or "too many requests" in err or "rate-limit" in err:
+        return {
+            "code": "RATE_LIMITED",
+            "friendly": "The source platform is temporarily rate-limiting requests (HTTP 429).",
+            "suggestion": "Wait a couple of minutes before trying again or authenticate with browser cookies.",
+            "technical": raw_str,
+            "source": "network",
+        }
+    if "ffmpeg is not installed" in err or "ffprobe not found" in err or "ffmpeg not found" in err:
+        return {
+            "code": "FFMPEG_MISSING",
+            "friendly": "FFmpeg media processor was not found on your computer.",
+            "suggestion": "Install FFmpeg from Settings or restart Droply to auto-restore FFmpeg.",
+            "technical": raw_str,
+            "source": "system",
+        }
+    if "untrusted mount point" in err or "winerror 448" in err:
+        return {
+            "code": "UNTRUSTED_MOUNT_POINT",
+            "friendly": "Windows blocked a broken junction or mount point in your system PATH (WinError 448).",
+            "suggestion": "Check broken symlinks/NVM junctions in your system PATH or restart Droply.",
+            "technical": raw_str,
+            "source": "system",
+        }
+    if (
+        "403" in err
+        or "forbidden" in err
+        or "unable to extract" in err
+        or "signature extraction failed" in err
+        or "n challenge solving failed" in err
+    ):
+        return {
+            "code": "ENGINE_OUTDATED",
+            "friendly": "Download unavailable. The source server rejected the request or updated its stream signature (403 Forbidden).",
+            "suggestion": "Click 'Update Engine' or retry — Droply can automatically refresh yt-dlp and Deno to resolve platform changes.",
+            "technical": raw_str,
+            "source": "app",
         }
     if "404" in err or "not found" in err or "deleted" in err:
         return {
+            "code": "NOT_FOUND",
             "friendly": "Media not found. The content may have been deleted or the link is incorrect.",
             "suggestion": "Verify that the URL exists and is publicly accessible in a web browser.",
-            "technical": str(raw_err)
+            "technical": raw_str,
+            "source": "platform",
         }
     if "geo" in err or "country" in err:
         return {
+            "code": "GEO_BLOCKED",
             "friendly": "This media is geo-restricted and not available in your region.",
             "suggestion": "This content is blocked in your geographical location. Connect to a VPN (such as Cloudflare WARP, ProtonVPN, or Windscribe) in an unrestricted region.",
-            "technical": str(raw_err)
+            "technical": raw_str,
+            "source": "platform",
         }
-    if "unreachable" in err or "connection" in err or "timed out" in err or "refused" in err or "reset by peer" in err:
+    if "unreachable" in err or "connection" in err or "timed out" in err or "timeout" in err or "refused" in err or "reset by peer" in err:
         return {
+            "code": "CONNECTION_TIMEOUT",
             "friendly": "Network connection timed out or was blocked by host/ISP.",
             "suggestion": "If this platform is restricted or banned by your ISP/region (e.g. TikTok, Reddit, or ISP filters), connect to a VPN (such as Cloudflare WARP or ProtonVPN).",
-            "technical": str(raw_err)
+            "technical": raw_str,
+            "source": "network",
         }
     if "unsupported url" in err:
         return {
+            "code": "UNSUPPORTED_URL",
             "friendly": "This URL is not recognized or not currently supported.",
             "suggestion": "Ensure the URL starts with https:// and points to a supported platform.",
-            "technical": str(raw_err)
+            "technical": raw_str,
+            "source": "platform",
         }
-    
+
     return {
+        "code": "UNKNOWN",
         "friendly": "An error occurred while accessing the media resource.",
         "suggestion": "Make sure the URL is accessible and the media is public.",
-        "technical": str(raw_err)
+        "technical": raw_str,
+        "source": "platform",
     }
+
+
+def humanize_error(raw_err: str) -> Dict[str, str]:
+    """Backwards-compatible error mapper returning friendly, suggestion, and technical."""
+    mapped = map_ytdlp_error(raw_err)
+    return {
+        "friendly": mapped["friendly"],
+        "suggestion": mapped["suggestion"],
+        "technical": mapped["technical"],
+    }
+
+
+def _raise_mapped_error(raw_err: Any) -> None:
+    d = map_ytdlp_error(raw_err)
+    raise ValueError(f"{d['friendly']}|SPLIT|{d['suggestion']}|SPLIT|{d['technical']}|SPLIT|{d['code']}|SPLIT|{d['source']}")
 
 
 class YtDlpProvider(BaseProvider):
@@ -132,16 +261,16 @@ class YtDlpProvider(BaseProvider):
         self.js_runtimes = self._locate_js_runtime()
 
     def _locate_js_runtime(self) -> Dict[str, Any]:
+        deno_path = get_deno_path()
+        if deno_path:
+            return {'deno': {'path': deno_path}}
         node_path = shutil.which("node") or shutil.which("node.exe")
         if node_path:
             return {'node': {'path': node_path}}
-        deno_path = shutil.which("deno") or shutil.which("deno.exe")
-        if deno_path:
-            return {'deno': {'path': deno_path}}
         return {}
 
     def _locate_ffmpeg(self) -> Optional[str]:
-        binary_name = "ffmpeg.exe"
+        binary_name = "ffmpeg.exe" if os.name == "nt" else "ffmpeg"
         candidates = []
 
         # 1. Next to executable (PyInstaller onedir root and subfolders)
@@ -159,11 +288,12 @@ class YtDlpProvider(BaseProvider):
                     Path(sys._MEIPASS) / binary_name,
                 ])
 
-        # 2. Local repository bin folder
+        # 2. Local repository bin folder & Droply managed bin dir
         proj_dir = Path(__file__).resolve().parent.parent.parent
         candidates.extend([
             proj_dir / "bin" / binary_name,
             proj_dir / binary_name,
+            get_bin_dir() / binary_name,
         ])
 
         # 3. imageio_ffmpeg bundled binary
@@ -206,7 +336,6 @@ class YtDlpProvider(BaseProvider):
     def is_playlist_url(self, url: str) -> bool:
         if not url:
             return False
-        # YouTube playlist indicators
         if "list=" in url and ("/playlist" in url or "watch?v=" not in url):
             return True
         if "/playlist" in url or "/sets/" in url or "/album/" in url:
@@ -216,11 +345,6 @@ class YtDlpProvider(BaseProvider):
     def _locate_cookie_file(self) -> Optional[str]:
         """
         Locates any available cookies.txt file for yt-dlp authentication and bot bypass.
-        Checks:
-        1. Custom path configured in Droply settings (cookie_file)
-        2. %LOCALAPPDATA%/Droply/cookies.txt
-        3. ~/.droply/cookies.txt
-        4. Application root ./cookies.txt
         """
         try:
             from ..settings_manager import settings_manager
@@ -247,9 +371,6 @@ class YtDlpProvider(BaseProvider):
         return None
 
     def _get_cookie_browser(self) -> Optional[str]:
-        """
-        Retrieves the configured browser for session cookies, or auto-probes working browsers.
-        """
         try:
             from ..settings_manager import settings_manager
             pref = settings_manager.get("cookie_browser", "none")
@@ -257,7 +378,6 @@ class YtDlpProvider(BaseProvider):
                 return None
             if pref != "auto":
                 return str(pref).lower()
-            # Auto-probe mode: find first installed browser that can extract cookies
             candidates = ['firefox', 'brave', 'vivaldi', 'edge', 'chrome', 'opera']
             ytdlp_mod = get_yt_dlp()
             for b in candidates:
@@ -271,21 +391,33 @@ class YtDlpProvider(BaseProvider):
             pass
         return None
 
-    def _get_ydl_opts(self, is_playlist: bool = False) -> Dict[str, Any]:
+    def _get_ydl_opts(
+        self,
+        url: str = "",
+        is_playlist: bool = False,
+        cookie_file: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        # Refresh JS runtime and FFmpeg dynamically in case background download completed
+        self.js_runtimes = self._locate_js_runtime()
+        if not self.ffmpeg_path or not os.path.exists(self.ffmpeg_path):
+            self.ffmpeg_path = self._locate_ffmpeg()
+
         opts: Dict[str, Any] = {
             'quiet': True,
             'no_warnings': True,
+            'ignoreconfig': True,
             'extract_flat': 'in_playlist' if is_playlist else False,
             'skip_download': True,
-            'socket_timeout': 15,
-            'retries': 5,
-            'fragment_retries': 5,
+            'socket_timeout': 30,
+            'retries': 10,
+            'fragment_retries': 10,
             'extractor_retries': 5,
             'file_access_retries': 3,
-            'http_headers': {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36'
-            }
+            'concurrent_fragment_downloads': 5,
+            'buffersize': 16384,
         }
+        if is_youtube_url(url):
+            opts['sleep_interval_requests'] = 0.75
         if self.js_runtimes:
             opts['js_runtimes'] = self.js_runtimes
         if not is_playlist:
@@ -293,9 +425,9 @@ class YtDlpProvider(BaseProvider):
         if self.ffmpeg_path and os.path.exists(self.ffmpeg_path):
             opts['ffmpeg_location'] = self.ffmpeg_path
 
-        cookie_file = self._locate_cookie_file()
-        if cookie_file:
-            opts['cookiefile'] = cookie_file
+        active_cookie = cookie_file if (cookie_file and os.path.exists(cookie_file)) else self._locate_cookie_file()
+        if active_cookie:
+            opts['cookiefile'] = active_cookie
         else:
             cookie_browser = self._get_cookie_browser()
             if cookie_browser:
@@ -304,48 +436,90 @@ class YtDlpProvider(BaseProvider):
         return opts
 
     def get_metadata(self, url: str) -> MediaMetadata:
-        is_playlist = self.is_playlist_url(url)
-        opts = self._get_ydl_opts(is_playlist=is_playlist)
+        clean_url = url.strip()
+        active_cookie = self._locate_cookie_file() or ""
+        try:
+            from ..settings_manager import settings_manager
+            cookie_browser_pref = settings_manager.get("cookie_browser", "none")
+        except Exception:
+            cookie_browser_pref = "none"
+
+        cache_key = f"{clean_url}||{cookie_browser_pref}||{active_cookie}"
+        now = time.time()
+
+        with _CACHE_LOCK:
+            cached = _MEDIA_INFO_CACHE.get(cache_key)
+            if cached and (now - cached[0]) < _CACHE_TTL_SECONDS:
+                return copy.deepcopy(cached[1])
+            elif cached:
+                _MEDIA_INFO_CACHE.pop(cache_key, None)
+
+        is_playlist = self.is_playlist_url(clean_url)
+        opts = self._get_ydl_opts(url=clean_url, is_playlist=is_playlist)
         info = None
         last_error = None
         ytdlp_mod = get_yt_dlp()
 
-        # Robust extraction with automatic 1-second retry on transient 403 or handshake stalls
+        # Step 1: Standard extraction with short transient retry
         for attempt in range(2):
             try:
                 with ytdlp_mod.YoutubeDL(opts) as ydl:
-                    info = ydl.extract_info(url, download=False)
+                    info = ydl.extract_info(clean_url, download=False)
                 if info:
                     break
             except Exception as e:
                 last_error = e
                 if attempt == 0:
-                    time.sleep(0.6)
+                    time.sleep(0.5)
                     continue
 
-        if not info and last_error:
-            # If single video extraction failed on a playlist URL, try playlist extraction fallback
-            if not is_playlist and ("list=" in url or "playlist" in url):
+        # Step 2: Playlist fallback if single-video extraction failed on playlist URL
+        if not info and not is_playlist and ("list=" in clean_url or "playlist" in clean_url):
+            try:
+                p_opts = self._get_ydl_opts(url=clean_url, is_playlist=True)
+                with ytdlp_mod.YoutubeDL(p_opts) as p_ydl:
+                    info = p_ydl.extract_info(clean_url, download=False)
+            except Exception:
+                pass
+
+        # Step 3: YouTube local browser cookie probe if unauthenticated extraction was blocked
+        if not info and is_youtube_url(clean_url) and not active_cookie and cookie_browser_pref in ("none", "auto"):
+            for candidate in ("edge", "chrome", "firefox", "brave"):
                 try:
-                    p_opts = self._get_ydl_opts(is_playlist=True)
-                    with ytdlp_mod.YoutubeDL(p_opts) as p_ydl:
-                        info = p_ydl.extract_info(url, download=False)
+                    retry_opts = dict(opts)
+                    retry_opts['cookiesfrombrowser'] = (candidate,)
+                    with ytdlp_mod.YoutubeDL(retry_opts) as retry_ydl:
+                        info = retry_ydl.extract_info(clean_url, download=False)
+                    if info:
+                        break
                 except Exception:
-                    err_dict = humanize_error(str(last_error))
-                    raise ValueError(f"{err_dict['friendly']}|SPLIT|{err_dict.get('suggestion', '')}|SPLIT|{err_dict['technical']}")
-            else:
-                err_dict = humanize_error(str(last_error))
-                raise ValueError(f"{err_dict['friendly']}|SPLIT|{err_dict.get('suggestion', '')}|SPLIT|{err_dict['technical']}")
+                    continue
+
+        # Step 4: YouTube emergency fallback clients
+        if not info and is_youtube_url(clean_url):
+            try:
+                fb_opts = dict(opts)
+                fb_opts['extractor_args'] = {'youtube': {'player_client': ['tv_embedded', 'ios', 'android', 'web']}}
+                with ytdlp_mod.YoutubeDL(fb_opts) as fb_ydl:
+                    info = fb_ydl.extract_info(clean_url, download=False)
+            except Exception:
+                pass
+
+        if not info and last_error:
+            _raise_mapped_error(last_error)
 
         if not info:
             raise ValueError("No media information could be extracted from this URL.")
 
-        # Check if the extracted resource is a Playlist
+        # Build MediaMetadata
         if info.get('_type') == 'playlist' or 'entries' in info:
             raw_entries = info.get('entries') or []
             entries = []
             total_duration = 0
             for idx, entry in enumerate(raw_entries):
+                if len(entries) >= _MAX_PLAYLIST_ITEMS:
+                    logger.warning(f"Playlist capped at {_MAX_PLAYLIST_ITEMS} items.")
+                    break
                 if not entry:
                     continue
                 eid = str(entry.get('id') or '')
@@ -376,6 +550,8 @@ class YtDlpProvider(BaseProvider):
 
             playlist_video_formats = [
                 MediaFormat(format_id="best", ext="mp4", resolution="Best Quality (Auto)", label="Best Video (Up to 4K / 1080p)", has_video=True, has_audio=True),
+                MediaFormat(format_id="2160p", ext="mp4", resolution="2160p 4K", label="4K UHD (2160p)", has_video=True, has_audio=True),
+                MediaFormat(format_id="1440p", ext="mp4", resolution="1440p 2K", label="2K QHD (1440p)", has_video=True, has_audio=True),
                 MediaFormat(format_id="1080p", ext="mp4", resolution="1080p FHD", label="1080p Full HD", has_video=True, has_audio=True),
                 MediaFormat(format_id="720p", ext="mp4", resolution="720p HD", label="720p HD", has_video=True, has_audio=True),
                 MediaFormat(format_id="480p", ext="mp4", resolution="480p SD", label="480p Standard", has_video=True, has_audio=True),
@@ -384,13 +560,14 @@ class YtDlpProvider(BaseProvider):
                 MediaFormat(format_id="mp3", ext="mp3", resolution="Audio Only", label="MP3 Universal Audio (320 kbps)", has_video=False, has_audio=True, is_audio_only=True),
                 MediaFormat(format_id="m4a", ext="m4a", resolution="Audio Only", label="M4A AAC High Quality", has_video=False, has_audio=True, is_audio_only=True),
                 MediaFormat(format_id="wav", ext="wav", resolution="Audio Only", label="Lossless WAV Audio", has_video=False, has_audio=True, is_audio_only=True),
+                MediaFormat(format_id="opus", ext="opus", resolution="Audio Only", label="Opus Audio (Best Web Codec)", has_video=False, has_audio=True, is_audio_only=True),
             ]
 
-            return MediaMetadata(
+            meta = MediaMetadata(
                 id=str(info.get('id', 'playlist')),
-                url=url,
+                url=clean_url,
                 title=title,
-                platform=self.detect_platform(url),
+                platform=self.detect_platform(clean_url),
                 uploader=uploader,
                 uploader_url=info.get('uploader_url') or "",
                 duration=total_duration,
@@ -399,62 +576,65 @@ class YtDlpProvider(BaseProvider):
                 description=f"Playlist with {len(entries)} items.",
                 formats=playlist_video_formats,
                 audio_formats=playlist_audio_formats,
-                webpage_url=info.get('webpage_url', url),
-                original_url=url,
+                webpage_url=info.get('webpage_url', clean_url),
+                original_url=clean_url,
                 is_playlist=True,
                 playlist_count=len(entries),
                 playlist_entries=entries
             )
+        else:
+            title = info.get('title') or "Untitled Media"
+            uploader = info.get('uploader') or info.get('channel') or info.get('creator') or "Unknown Creator"
+            uploader_url = info.get('uploader_url') or ""
+            duration = int(info.get('duration') or 0)
+            duration_str = format_seconds(duration)
+            thumbnail = info.get('thumbnail') or ""
+            if thumbnail.startswith("//"):
+                thumbnail = f"https:{thumbnail}"
+            description = info.get('description') or ""
+            if len(description) > 300:
+                description = description[:300] + "..."
 
-        # Single Media Extraction
-        title = info.get('title') or "Untitled Media"
-        uploader = info.get('uploader') or info.get('channel') or info.get('creator') or "Unknown Creator"
-        uploader_url = info.get('uploader_url') or ""
-        duration = int(info.get('duration') or 0)
-        duration_str = format_seconds(duration)
-        thumbnail = info.get('thumbnail') or ""
-        if thumbnail.startswith("//"):
-            thumbnail = f"https:{thumbnail}"
-        description = info.get('description') or ""
-        if len(description) > 300:
-            description = description[:300] + "..."
+            raw_formats = info.get('formats') or []
+            parsed_video_formats = self._parse_video_formats(raw_formats, duration)
+            parsed_audio_formats = self._parse_audio_formats(raw_formats, duration)
 
-        raw_formats = info.get('formats') or []
-        parsed_video_formats = self._parse_video_formats(raw_formats, duration)
-        parsed_audio_formats = self._parse_audio_formats(raw_formats, duration)
+            meta = MediaMetadata(
+                id=str(info.get('id', 'media')),
+                url=clean_url,
+                title=title,
+                platform=self.detect_platform(clean_url),
+                uploader=uploader,
+                uploader_url=uploader_url,
+                duration=duration,
+                duration_str=duration_str,
+                thumbnail=thumbnail,
+                description=description,
+                formats=parsed_video_formats,
+                audio_formats=parsed_audio_formats,
+                webpage_url=info.get('webpage_url', clean_url),
+                original_url=clean_url,
+                is_playlist=False,
+                playlist_count=0,
+                playlist_entries=[]
+            )
 
-        return MediaMetadata(
-            id=str(info.get('id', 'media')),
-            url=url,
-            title=title,
-            platform=self.detect_platform(url),
-            uploader=uploader,
-            uploader_url=uploader_url,
-            duration=duration,
-            duration_str=duration_str,
-            thumbnail=thumbnail,
-            description=description,
-            formats=parsed_video_formats,
-            audio_formats=parsed_audio_formats,
-            webpage_url=info.get('webpage_url', url),
-            original_url=url,
-            is_playlist=False,
-            playlist_count=0,
-            playlist_entries=[]
-        )
+        with _CACHE_LOCK:
+            if len(_MEDIA_INFO_CACHE) >= 100:
+                oldest_key = min(_MEDIA_INFO_CACHE.keys(), key=lambda k: _MEDIA_INFO_CACHE[k][0])
+                _MEDIA_INFO_CACHE.pop(oldest_key, None)
+            _MEDIA_INFO_CACHE[cache_key] = (now, copy.deepcopy(meta))
 
+        return meta
 
     def _parse_video_formats(self, raw_formats: List[Dict[str, Any]], duration: int) -> List[MediaFormat]:
         """
         Groups and deduplicates formats into clean, user-selectable resolutions:
         4K (2160p), 1440p, 1080p, 720p, 480p, 360p, 240p, and Best Available.
-        Prioritizes actual stream file sizes reported by yt-dlp over synthetic formulas,
-        accurately includes audio stream overhead, and matches yt-dlp's codec selection (AV1/VP9).
         """
-        resolutions_found = {}  # height -> best format dict
+        resolutions_found = {}
         has_any_video = False
 
-        # First calculate the best available audio stream size for merged video+audio estimates
         best_audio_fs = 0
         for f in raw_formats:
             if f.get('vcodec') == 'none' and f.get('acodec') != 'none':
@@ -476,7 +656,6 @@ class YtDlpProvider(BaseProvider):
                 return 1
             return 0
 
-        # Modern web video bitrate targets (kbps) when filesize is unavailable
         bitrate_map = {
             2160: 3500,
             1440: 1800,
@@ -491,7 +670,7 @@ class YtDlpProvider(BaseProvider):
         for f in raw_formats:
             vcodec = f.get('vcodec') or ''
             if vcodec == 'none':
-                continue  # audio only
+                continue
             has_any_video = True
             h = f.get('height')
             if not h or not isinstance(h, (int, float)):
@@ -504,7 +683,6 @@ class YtDlpProvider(BaseProvider):
             has_real_fs = (raw_fs > 0)
 
             if has_real_fs:
-                # If format is video-only, yt-dlp downloads best video + best audio
                 total_fs = raw_fs + (best_audio_fs if f.get('acodec') == 'none' else 0)
             else:
                 closest_h = min(bitrate_map.keys(), key=lambda k: abs(k - h))
@@ -519,10 +697,8 @@ class YtDlpProvider(BaseProvider):
                 should_replace = True
             else:
                 if has_real_fs and not curr['has_real_fs']:
-                    # Real reported filesize always takes precedence over synthetic estimate
                     should_replace = True
                 elif has_real_fs and curr['has_real_fs']:
-                    # Both have real stream sizes: prefer higher quality/efficiency codec (AV1 > VP9 > AVC)
                     if codec_rank(vcodec) > codec_rank(curr.get('vcodec')):
                         should_replace = True
                 elif not has_real_fs and not curr['has_real_fs']:
@@ -543,13 +719,10 @@ class YtDlpProvider(BaseProvider):
                 }
 
         video_formats: List[MediaFormat] = []
-
-        # Target standard bucket heights in descending order
         standard_targets = [2160, 1440, 1080, 720, 480, 360, 240, 144]
         used_heights = set()
 
         for target_h in standard_targets:
-            # find closest available height within +/- 15%
             matched_h = None
             for h in sorted(resolutions_found.keys(), reverse=True):
                 if h in used_heights:
@@ -573,9 +746,6 @@ class YtDlpProvider(BaseProvider):
 
                 fs = item['filesize']
                 fs_str = format_bytes(fs) if fs > 0 else "Adaptive"
-
-                # Selector instructs yt-dlp to grab best video up to this height + best audio,
-                # with fallback to lower quality audio or silent video so merging never blocks resolution
                 selector = f"bestvideo[height<={matched_h}]+bestaudio/bestvideo[height<={matched_h}]+ba/best[height<={matched_h}]/bestvideo[height<={matched_h}]/best"
 
                 video_formats.append(MediaFormat(
@@ -594,7 +764,6 @@ class YtDlpProvider(BaseProvider):
                     raw_info=item
                 ))
 
-        # Add remaining unique heights if any (e.g. non-standard aspect ratios, vertical shorts)
         for h in sorted(resolutions_found.keys(), reverse=True):
             if h not in used_heights and h >= 144:
                 item = resolutions_found[h]
@@ -613,7 +782,6 @@ class YtDlpProvider(BaseProvider):
                     raw_info=item
                 ))
 
-        # Always add a Best Quality option at top if formats exist or if source has video
         if video_formats:
             video_formats.insert(0, MediaFormat(
                 format_id="bestvideo+bestaudio/bestvideo+ba/best[ext=mp4]/bestvideo/best",
@@ -645,21 +813,11 @@ class YtDlpProvider(BaseProvider):
     def _parse_audio_formats(self, raw_formats: List[Dict[str, Any]], duration: int) -> List[MediaFormat]:
         """
         Creates audio download format options: MP3, M4A, WAV, Opus.
-        Computes realistic final file sizes on disk based on codec and duration:
-        - WAV: Uncompressed 16-bit 44.1kHz stereo PCM (~176.4 KB/s)
-        - MP3: High-quality 320 kbps CBR (~40 KB/s)
-        - M4A: Source AAC audio stream (typically 128 kbps)
-        - Opus: Source Opus audio stream (typically 160 kbps)
         """
-        # Best source audio stream overall
         best_audio_fs = 0
         best_audio_tbr = 0
-
-        # Specific search for native M4A / AAC streams
         best_m4a_fs = 0
         best_m4a_tbr = 0
-
-        # Specific search for native Opus / WebM streams
         best_opus_fs = 0
         best_opus_tbr = 0
 
@@ -675,14 +833,12 @@ class YtDlpProvider(BaseProvider):
                 if tbr > best_audio_tbr:
                     best_audio_tbr = tbr
 
-                # Check if AAC / M4A stream
                 if ext == 'm4a' or 'mp4a' in acodec or 'aac' in acodec:
                     if fs > best_m4a_fs:
                         best_m4a_fs = fs
                     if tbr > best_m4a_tbr:
                         best_m4a_tbr = tbr
 
-                # Check if Opus / WebM stream
                 if 'opus' in acodec or ext in ('webm', 'opus'):
                     if fs > best_opus_fs:
                         best_opus_fs = fs
@@ -693,10 +849,8 @@ class YtDlpProvider(BaseProvider):
             rate = best_audio_tbr if best_audio_tbr > 0 else 128
             best_audio_fs = int(rate * 1024 * duration / 8)
 
-        # Baseline network stream download size
         net_fs = best_audio_fs if best_audio_fs > 0 else (int(128 * 1024 * duration / 8) if duration > 0 else 0)
 
-        # Distinct M4A stream size:
         if best_m4a_fs > 0:
             m4a_fs = best_m4a_fs
         elif best_m4a_tbr > 0 and duration > 0:
@@ -706,7 +860,6 @@ class YtDlpProvider(BaseProvider):
         else:
             m4a_fs = net_fs
 
-        # Distinct Opus stream size:
         if best_opus_fs > 0:
             opus_fs = best_opus_fs
         elif best_opus_tbr > 0 and duration > 0:
@@ -716,10 +869,7 @@ class YtDlpProvider(BaseProvider):
         else:
             opus_fs = net_fs
 
-        # Realistic post-conversion disk file sizes:
-        # WAV is 16-bit 44.1kHz stereo PCM = 44100 * 2 channels * 2 bytes/sample = 176,400 bytes/sec
         wav_fs = int(176400 * duration) if duration > 0 else (net_fs * 10 if net_fs > 0 else 0)
-        # MP3 re-encoded at 320 kbps CBR = 320,000 bits / 8 = 40,000 bytes/sec
         mp3_fs = int(40000 * duration) if duration > 0 else (net_fs * 2 if net_fs > 0 else 0)
 
         m4a_kbps = round(best_m4a_tbr) if best_m4a_tbr > 0 else 128
@@ -732,9 +882,8 @@ class YtDlpProvider(BaseProvider):
             ("opus", "Opus Audio (Best Web Codec)", opus_fs, f"{format_bytes(opus_fs)} • Source Opus ({opus_kbps} kbps)" if opus_fs > 0 else "Source Opus"),
         ]
 
-        result = []
-        for codec, label, fs, note in audio_options:
-            result.append(MediaFormat(
+        return [
+            MediaFormat(
                 format_id=f"audio_{codec}",
                 ext=codec,
                 resolution="Audio",
@@ -744,12 +893,76 @@ class YtDlpProvider(BaseProvider):
                 has_video=False,
                 has_audio=True,
                 is_audio_only=True
-            ))
-        return result
+            )
+            for codec, label, fs, note in audio_options
+        ]
 
     def get_formats(self, url: str) -> List[MediaFormat]:
         meta = self.get_metadata(url)
         return meta.formats
+
+    def _build_video_format_selector(self, format_id: str, has_ffmpeg: bool, avoid_opus: bool) -> tuple[str, Optional[List[str]]]:
+        audio_sel = '(bestaudio[acodec!=opus]/bestaudio)' if avoid_opus else 'bestaudio'
+        f_norm = (format_id or '').strip().lower()
+
+        def tier_selector(max_dim: int) -> tuple[str, List[str]]:
+            if has_ffmpeg:
+                sel = (
+                    f'bestvideo[height<=?{max_dim}]+{audio_sel}/'
+                    f'bestvideo[width<=?{max_dim}]+{audio_sel}/'
+                    f'best[height<=?{max_dim}]/best[width<=?{max_dim}]/'
+                    f'bestvideo[height<=?{max_dim}]/best'
+                )
+            else:
+                sel = f'best[height<=?{max_dim}]/best[width<=?{max_dim}]/best'
+            sort = [f'res:{max_dim}', 'fps', 'vcodec:h264:vp9:av01', 'ext:mp4:m4a']
+            return sel, sort
+
+        if not f_norm or f_norm in ('best', 'auto', 'default'):
+            if has_ffmpeg:
+                return f'bestvideo+{audio_sel}/bestvideo+bestaudio/best[ext=mp4]/best', ['res', 'fps', 'vcodec:h264:vp9:av01', 'ext:mp4:m4a']
+            return 'best[ext=mp4]/best/bestvideo+bestaudio', None
+        if f_norm in ('2160p', '4k'):
+            return tier_selector(2160)
+        if f_norm in ('1440p', '2k'):
+            return tier_selector(1440)
+        if f_norm == '1080p':
+            return tier_selector(1080)
+        if f_norm == '720p':
+            return tier_selector(720)
+        if f_norm == '480p':
+            return tier_selector(480)
+        if f_norm == '360p':
+            return tier_selector(360)
+
+        # Custom/selector string from format picker (rewrite +bestaudio when avoiding Opus on Windows YouTube)
+        if has_ffmpeg:
+            sel = format_id
+            if avoid_opus and '+bestaudio' in sel:
+                sel = sel.replace('+bestaudio', f'+{audio_sel}')
+            if '+' in sel and not sel.endswith('/best'):
+                sel = f"{sel}/bestvideo+{audio_sel}/best"
+            elif not sel.endswith('/best'):
+                sel = f"{sel}/best"
+            return sel, ['res', 'fps', 'vcodec:h264:vp9:av01', 'ext:mp4:m4a']
+
+        return f"{format_id}/best[ext=mp4]/best/bestvideo+bestaudio", None
+
+    def _cleanup_stem_partials(self, output_dir: str, stem: str) -> None:
+        try:
+            if not output_dir or not os.path.isdir(output_dir):
+                return
+            for fn in os.listdir(output_dir):
+                is_partial = fn.endswith('.part') or '.temp' in fn
+                if not is_partial:
+                    continue
+                if stem and not fn.startswith(stem):
+                    continue
+                fp = os.path.join(output_dir, fn)
+                if os.path.isfile(fp):
+                    os.remove(fp)
+        except Exception:
+            pass
 
     def download(
         self,
@@ -761,11 +974,30 @@ class YtDlpProvider(BaseProvider):
         audio_format: str,
         on_progress: Callable[[Dict[str, Any]], None],
         cancel_check: Callable[[], bool],
-        title: str = ""
+        title: str = "",
+        cookie_file: Optional[str] = None,
+        chosen_stem: Optional[str] = None,
+        on_stem_assigned: Optional[Callable[[str], None]] = None,
+        embed_metadata: Optional[bool] = None,
+        download_subtitles: Optional[bool] = None,
+        subtitle_langs: Optional[str] = None,
     ) -> Dict[str, Any]:
         os.makedirs(output_dir, exist_ok=True)
-        final_file_info = {}
+        final_file_info: Dict[str, str] = {}
         target_codec = audio_format.lower() if audio_format else "mp3"
+
+        try:
+            from ..settings_manager import settings_manager
+            if embed_metadata is None:
+                embed_metadata = bool(settings_manager.get("embed_metadata", True))
+            if download_subtitles is None:
+                download_subtitles = bool(settings_manager.get("download_subtitles", False))
+            if subtitle_langs is None:
+                subtitle_langs = str(settings_manager.get("subtitle_langs", "en") or "en")
+        except Exception:
+            embed_metadata = True if embed_metadata is None else embed_metadata
+            download_subtitles = False if download_subtitles is None else download_subtitles
+            subtitle_langs = subtitle_langs or "en"
 
         def ytdl_hook(d):
             if cancel_check():
@@ -778,10 +1010,7 @@ class YtDlpProvider(BaseProvider):
                 speed = d.get('speed') or 0
                 eta = d.get('eta') or 0
 
-                percent = 0.0
-                if total > 0:
-                    percent = round((downloaded / total) * 100, 1)
-
+                percent = round((downloaded / total) * 100, 1) if total > 0 else 0.0
                 speed_str = f"{format_bytes(int(speed))}/s" if speed > 0 else "-- KB/s"
                 eta_str = format_seconds(int(eta)) if eta > 0 else "--:--"
 
@@ -807,144 +1036,166 @@ class YtDlpProvider(BaseProvider):
                 })
 
         def ytdl_postprocessor_hook(d):
+            if cancel_check():
+                raise Exception("Download cancelled by user.")
             if d.get('status') == 'finished':
                 fn = d.get('info_dict', {}).get('filepath') or d.get('filepath')
                 if fn and os.path.exists(fn):
                     final_file_info['final_path'] = fn
 
-        # Determine target extension and unique filename to prevent yt-dlp skipping duplicate downloads
-        target_ext = f".{audio_format.lower() if audio_format else 'mp3'}" if is_audio else ".mp4"
-        clean_title = sanitize_filename(title.strip() if title else "", max_length=150) if title else ""
-        chosen_stem = ""
-        if clean_title and clean_title.lower() not in ("analyzing...", "web media", "unknown"):
-            candidate = f"{clean_title}{target_ext}"
-            unique_name = get_unique_filename(output_dir, candidate)
-            chosen_stem = Path(unique_name).stem
+        # Reuse reserved stem when resuming a paused download; otherwise allocate a fresh unique stem
+        target_ext = f".{target_codec}" if is_audio else ".mp4"
+        resolved_stem = (chosen_stem or "").strip()
+        if not resolved_stem:
+            clean_title = sanitize_filename(title.strip() if title else "", max_length=150) if title else ""
+            if clean_title and clean_title.lower() not in ("analyzing...", "web media", "unknown"):
+                unique_name = get_unique_filename(output_dir, f"{clean_title}{target_ext}")
+                resolved_stem = Path(unique_name).stem
 
-        if chosen_stem:
-            outtmpl = os.path.join(output_dir, f"{chosen_stem}.%(ext)s")
-        else:
-            outtmpl = os.path.join(output_dir, '%(title).150s.%(ext)s')
-
-        # Base YDL options
-        ydl_opts: Dict[str, Any] = {
-            'outtmpl': outtmpl,
-            'quiet': True,
-            'no_warnings': True,
-            'noplaylist': True,
-            'socket_timeout': 15,
-            'retries': 5,
-            'fragment_retries': 5,
-            'extractor_retries': 5,
-            'file_access_retries': 3,
-            'overwrites': True,        # CRITICAL: Always overwrite target stem so yt-dlp never skips download
-            'continuedl': False,
-            'progress_hooks': [ytdl_hook],
-            'postprocessor_hooks': [ytdl_postprocessor_hook],
-            'restrictfilenames': False,
-            'http_headers': {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36'
-            }
-        }
-        if self.js_runtimes:
-            ydl_opts['js_runtimes'] = self.js_runtimes
-        if sys.platform == 'win32':
-            ydl_opts['windowsfilenames'] = True
-
-        cookie_file = self._locate_cookie_file()
-        if cookie_file:
-            ydl_opts['cookiefile'] = cookie_file
-        else:
-            cookie_browser = self._get_cookie_browser()
-            if cookie_browser:
-                ydl_opts['cookiesfrombrowser'] = (cookie_browser,)
-
-        has_ffmpeg = bool(self.ffmpeg_path and os.path.exists(self.ffmpeg_path))
-        if has_ffmpeg:
-            ydl_opts['ffmpeg_location'] = self.ffmpeg_path
-
-        if is_audio:
-            target_codec = audio_format.lower() if audio_format else "mp3"
-            # Prioritize genuine audio-only streams matching target codec to minimize transcoding loss
-            if target_codec == 'm4a':
-                ydl_opts['format'] = 'bestaudio[ext=m4a]/bestaudio/best'
-            elif target_codec == 'opus':
-                ydl_opts['format'] = 'bestaudio[ext=webm]/bestaudio/best'
-            else:
-                ydl_opts['format'] = 'bestaudio/bestaudio[ext=m4a]/bestaudio[ext=webm]/bestaudio/best'
-            if has_ffmpeg:
-                ydl_opts['postprocessors'] = [{
-                    'key': 'FFmpegExtractAudio',
-                    'preferredcodec': target_codec,
-                    'preferredquality': '320',
-                }]
-        else:
-            # Video mode format selection
-            f_norm = (format_id or '').strip().lower()
-            if not f_norm or f_norm in ('best', 'auto', 'default'):
-                if has_ffmpeg:
-                    ydl_opts['format'] = 'bestvideo+bestaudio/bestvideo+ba/best[ext=mp4]/bestvideo/best'
-                    ydl_opts['merge_output_format'] = 'mp4'
-                else:
-                    ydl_opts['format'] = 'best[ext=mp4]/best/bestvideo+bestaudio'
-            elif f_norm in ('2160p', '4k'):
-                ydl_opts['format'] = 'bestvideo[height<=2160]+bestaudio/bestvideo[height<=2160]+ba/best[height<=2160]/bestvideo[height<=2160]/best' if has_ffmpeg else 'best[height<=2160]/best'
-                if has_ffmpeg:
-                    ydl_opts['merge_output_format'] = 'mp4'
-            elif f_norm in ('1440p', '2k'):
-                ydl_opts['format'] = 'bestvideo[height<=1440]+bestaudio/bestvideo[height<=1440]+ba/best[height<=1440]/bestvideo[height<=1440]/best' if has_ffmpeg else 'best[height<=1440]/best'
-                if has_ffmpeg:
-                    ydl_opts['merge_output_format'] = 'mp4'
-            elif f_norm == '1080p':
-                ydl_opts['format'] = 'bestvideo[height<=1080]+bestaudio/bestvideo[height<=1080]+ba/best[height<=1080]/bestvideo[height<=1080]/best' if has_ffmpeg else 'best[height<=1080]/best'
-                if has_ffmpeg:
-                    ydl_opts['merge_output_format'] = 'mp4'
-            elif f_norm == '720p':
-                ydl_opts['format'] = 'bestvideo[height<=720]+bestaudio/bestvideo[height<=720]+ba/best[height<=720]/bestvideo[height<=720]/best' if has_ffmpeg else 'best[height<=720]/best'
-                if has_ffmpeg:
-                    ydl_opts['merge_output_format'] = 'mp4'
-            elif f_norm == '480p':
-                ydl_opts['format'] = 'bestvideo[height<=480]+bestaudio/bestvideo[height<=480]+ba/best[height<=480]/bestvideo[height<=480]/best' if has_ffmpeg else 'best[height<=480]/best'
-                if has_ffmpeg:
-                    ydl_opts['merge_output_format'] = 'mp4'
-            elif f_norm == '360p':
-                ydl_opts['format'] = 'bestvideo[height<=360]+bestaudio/bestvideo[height<=360]+ba/best[height<=360]/bestvideo[height<=360]/best' if has_ffmpeg else 'best[height<=360]/best'
-                if has_ffmpeg:
-                    ydl_opts['merge_output_format'] = 'mp4'
-            else:
-                # Custom or selector string (e.g. from single download format picker)
-                if has_ffmpeg:
-                    if '+' in format_id and not format_id.endswith('/best'):
-                        ydl_opts['format'] = f"{format_id}/bestvideo+bestaudio/best"
-                    else:
-                        ydl_opts['format'] = f"{format_id}/best"
-                    ydl_opts['merge_output_format'] = 'mp4'
-                else:
-                    ydl_opts['format'] = f"{format_id}/best[ext=mp4]/best/bestvideo+bestaudio"
-
-        ytdlp_mod = get_yt_dlp()
-        try:
-            with ytdlp_mod.YoutubeDL(ydl_opts) as ydl:
-                info = ydl.extract_info(url, download=True)
-        except Exception as e:
-            # Clean up partial files from aborted or errored download
+        if resolved_stem and on_stem_assigned:
             try:
-                for fn in os.listdir(output_dir):
-                    if fn.endswith('.part') or '.temp' in fn:
-                        fp = os.path.join(output_dir, fn)
-                        if os.path.isfile(fp):
-                            os.remove(fp)
+                on_stem_assigned(resolved_stem)
             except Exception:
                 pass
-            if cancel_check():
-                raise Exception("Download cancelled by user.")
-            err_dict = humanize_error(str(e))
-            raise ValueError(f"{err_dict['friendly']}|SPLIT|{err_dict.get('suggestion', '')}|SPLIT|{err_dict['technical']}")
 
-        # Determine output file path
+        if resolved_stem:
+            outtmpl = os.path.join(output_dir, f"{resolved_stem}.%(ext)s")
+        else:
+            outtmpl = os.path.join(output_dir, '%(title).150B [%(id)s].%(ext)s')
+
+        def _build_download_opts() -> tuple[Dict[str, Any], bool]:
+            self.js_runtimes = self._locate_js_runtime()
+            if not self.ffmpeg_path or not os.path.exists(self.ffmpeg_path):
+                self.ffmpeg_path = self._locate_ffmpeg()
+
+            has_ffmpeg = bool(self.ffmpeg_path and os.path.exists(self.ffmpeg_path))
+            is_yt = is_youtube_url(url)
+            avoid_opus = (os.name == "nt" and is_yt)
+
+            opts: Dict[str, Any] = {
+                'outtmpl': outtmpl,
+                'quiet': True,
+                'no_warnings': True,
+                'ignoreconfig': True,
+                'noplaylist': True,
+                'updatetime': False,
+                'socket_timeout': 30,
+                'retries': 10,
+                'fragment_retries': 10,
+                'extractor_retries': 5,
+                'file_access_retries': 3,
+                'concurrent_fragment_downloads': 5,
+                'buffersize': 16384,
+                'overwrites': False,
+                'continuedl': True,
+                'progress_hooks': [ytdl_hook],
+                'postprocessor_hooks': [ytdl_postprocessor_hook],
+                'restrictfilenames': False,
+            }
+            if is_yt:
+                opts['sleep_interval_requests'] = 0.75
+                opts['sleep_interval'] = 2
+                opts['max_sleep_interval'] = 5
+            if self.js_runtimes:
+                opts['js_runtimes'] = self.js_runtimes
+            if sys.platform == 'win32':
+                opts['windowsfilenames'] = True
+
+            active_cookie = cookie_file if (cookie_file and os.path.exists(cookie_file)) else self._locate_cookie_file()
+            if active_cookie:
+                opts['cookiefile'] = active_cookie
+            else:
+                cookie_browser = self._get_cookie_browser()
+                if cookie_browser:
+                    opts['cookiesfrombrowser'] = (cookie_browser,)
+
+            postprocessors: List[Dict[str, Any]] = []
+
+            if has_ffmpeg:
+                opts['ffmpeg_location'] = self.ffmpeg_path
+                cpu_threads = min(os.cpu_count() or 4, 12)
+                opts['postprocessor_args'] = {'ffmpeg': ['-threads', str(cpu_threads)]}
+
+            if is_audio:
+                if target_codec == 'm4a':
+                    opts['format'] = 'bestaudio[ext=m4a]/bestaudio/best'
+                elif target_codec == 'opus':
+                    opts['format'] = 'bestaudio[ext=webm]/bestaudio/best'
+                else:
+                    opts['format'] = 'bestaudio/bestaudio[ext=m4a]/bestaudio[ext=webm]/bestaudio/best'
+                if has_ffmpeg:
+                    postprocessors.append({
+                        'key': 'FFmpegExtractAudio',
+                        'preferredcodec': target_codec,
+                        'preferredquality': '320',
+                    })
+            else:
+                fmt_sel, fmt_sort = self._build_video_format_selector(format_id, has_ffmpeg, avoid_opus)
+                opts['format'] = fmt_sel
+                if fmt_sort:
+                    opts['format_sort'] = fmt_sort
+                if has_ffmpeg:
+                    opts['merge_output_format'] = 'mp4'
+
+            if embed_metadata and has_ffmpeg:
+                postprocessors.append({'key': 'FFmpegMetadata', 'add_metadata': True})
+
+            if download_subtitles:
+                opts['writesubtitles'] = True
+                opts['subtitleslangs'] = [s.strip() for s in subtitle_langs.split(',') if s.strip()] or ['en']
+                opts['subtitlesformat'] = 'srt/best'
+
+            if postprocessors:
+                opts['postprocessors'] = postprocessors
+
+            return opts, has_ffmpeg
+
+        ytdlp_mod = get_yt_dlp()
+        info = None
+        used_ydl = None
+        has_ffmpeg = False
+
+        for attempt in range(2):
+            ydl_opts, has_ffmpeg = _build_download_opts()
+            try:
+                with ytdlp_mod.YoutubeDL(ydl_opts) as ydl:
+                    used_ydl = ydl
+                    info = ydl.extract_info(url, download=True)
+                break
+            except Exception as e:
+                # Re-raise pause or cancellation immediately WITHOUT deleting .part files on pause
+                if e.__class__.__name__ == "DownloadPausedException" or "paused by user" in str(e).lower():
+                    raise
+
+                if cancel_check():
+                    self._cleanup_stem_partials(output_dir, resolved_stem)
+                    raise Exception("Download cancelled by user.")
+
+                mapped = map_ytdlp_error(e)
+                if attempt == 0 and mapped["code"] == "ENGINE_OUTDATED":
+                    logger.warning("Hit 403/ENGINE_OUTDATED; refreshing yt-dlp + yt-dlp-ejs and retrying once...")
+                    on_progress({
+                        "status": "downloading",
+                        "percent": 0.0,
+                        "downloaded_bytes": 0,
+                        "total_bytes": 0,
+                        "speed_str": "Refreshing engine...",
+                        "eta_str": "--:--",
+                    })
+                    try:
+                        sync_engine_packages(force=True)
+                        importlib.reload(ytdlp_mod)
+                        continue
+                    except Exception as upd_err:
+                        logger.warning(f"Auto engine refresh before retry failed: {upd_err}")
+
+                self._cleanup_stem_partials(output_dir, resolved_stem)
+                _raise_mapped_error(e)
+
+        # Resolve final output file path
         saved_file = None
-        if chosen_stem:
-            target_cand = os.path.join(output_dir, f"{chosen_stem}{target_ext}")
+        if resolved_stem:
+            target_cand = os.path.join(output_dir, f"{resolved_stem}{target_ext}")
             if os.path.exists(target_cand):
                 saved_file = target_cand
 
@@ -952,19 +1203,17 @@ class YtDlpProvider(BaseProvider):
             saved_file = final_file_info['final_path']
         elif not saved_file and 'finished_path' in final_file_info and os.path.exists(final_file_info['finished_path']):
             saved_file = final_file_info['finished_path']
-        elif not saved_file and info:
-            # Check requested_downloads or default prepared filename
+        elif not saved_file and info and used_ydl:
             if 'requested_downloads' in info and len(info['requested_downloads']) > 0:
                 saved_file = info['requested_downloads'][0].get('filepath')
             if not saved_file or not os.path.exists(saved_file):
-                expected = ydl.prepare_filename(info)
+                expected = used_ydl.prepare_filename(info)
                 if is_audio:
                     base, _ = os.path.splitext(expected)
-                    expected = f"{base}.{audio_format.lower()}"
+                    expected = f"{base}.{target_codec}"
                 elif has_ffmpeg:
                     base, _ = os.path.splitext(expected)
                     expected = f"{base}.mp4"
-
                 saved_file = resolve_existing_path(expected)
 
         if not saved_file or not os.path.exists(saved_file):
@@ -974,8 +1223,7 @@ class YtDlpProvider(BaseProvider):
                 saved_file = resolve_existing_path(final_file_info['finished_path'])
 
         if not saved_file or not os.path.exists(saved_file):
-            # Scan directory for the most recently modified file in output_dir
-            files = [os.path.join(output_dir, f) for f in os.listdir(output_dir) if not f.endswith('.part')]
+            files = [os.path.join(output_dir, f) for f in os.listdir(output_dir) if not f.endswith('.part') and os.path.isfile(os.path.join(output_dir, f))]
             if files:
                 saved_file = max(files, key=os.path.getmtime)
 
@@ -1010,9 +1258,3 @@ class YtDlpProvider(BaseProvider):
             supports_audio_extraction=True,
             supported_audio_codecs=["mp3", "m4a", "wav", "opus"]
         )
-
-
-
-
-
-

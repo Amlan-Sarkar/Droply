@@ -10,8 +10,15 @@ class DroplyApp {
     this.selectedMode = 'video'; // 'video' or 'audio'
     this.selectedFormat = null;
     this.activeSingleTaskId = null;
+    this.heroTaskId = null;
     this.tasks = [];
     this.settings = {};
+    this.libraryView = 'history'; // 'history' or 'files'
+    this.libraryKindFilter = 'all'; // 'all', 'video', or 'audio'
+    this.historyItems = [];
+    this.diskFiles = [];
+    this.lastAnalyzeText = '';
+    this.lastDismissedClipboardUrl = '';
 
     this.init();
   }
@@ -19,6 +26,8 @@ class DroplyApp {
   async init() {
     try { this.setupTabs(); } catch (e) { console.error("Setup tabs error:", e); }
     try { this.setupDownloader(); } catch (e) { console.error("Setup downloader error:", e); }
+    try { this.setupQuickBar(); } catch (e) { console.error("Setup quick bar error:", e); }
+    try { this.setupClipboardWatcher(); } catch (e) { console.error("Setup clipboard watcher error:", e); }
     try { this.setupHistory(); } catch (e) { console.error("Setup history error:", e); }
     try { this.setupSettings(); } catch (e) { console.error("Setup settings error:", e); }
     try { this.setupUpdateSystem(); } catch (e) { console.error("Setup update system error:", e); }
@@ -371,6 +380,7 @@ class DroplyApp {
           Components.updateQueueItem(t);
         }
         this.activeSingleTaskId = null;
+        this.heroTaskId = null;
       }
       // Reset single download progress UI completely
       const fill = document.getElementById('single-progress-fill');
@@ -384,6 +394,7 @@ class DroplyApp {
         document.getElementById('media-card').style.display = 'block';
       }
       this.setSinglePauseButtonState(false);
+      this.renderQueueList();
       Components.showToast('Download cancelled.', 'info');
     });
 
@@ -601,6 +612,10 @@ class DroplyApp {
     this.currentMedia = null;
     this.selectedFormat = null;
     this.activeSingleTaskId = null;
+    if (this.heroTaskId) {
+      this.heroTaskId = null;
+      this.renderQueueList();
+    }
   }
 
   getPreferredVideoFormat(formats) {
@@ -641,6 +656,7 @@ class DroplyApp {
 
   // Unified Analyze Input (handles single URL, multiple URLs, and playlists)
   async analyzeInput(rawText) {
+    this.lastAnalyzeText = rawText || '';
     this.resetSingleView();
 
     // Check for multiple URLs separated by commas, newlines, or spaces
@@ -767,35 +783,247 @@ class DroplyApp {
     }
   }
 
-  showAnalyzeError(err) {
-    document.getElementById('analyze-skeleton').style.display = 'none';
+  renderErrorCardState({ friendly, suggestion, technical, errorCode, errorSource }) {
     const errCard = document.getElementById('analyze-error');
+    if (!errCard) return;
+
     const friendlyEl = document.getElementById('error-friendly-text');
     const suggestionEl = document.getElementById('error-suggestion');
     const techEl = document.getElementById('error-tech-log');
+    const metaBadges = document.getElementById('error-meta-badges');
+    const sourceBadge = document.getElementById('error-source-badge');
+    const codeChip = document.getElementById('error-code-chip');
     const actionRow = document.getElementById('error-action-row');
+    const btnCookie = document.getElementById('btn-error-cookie-settings');
+    const btnUpdateEngine = document.getElementById('btn-error-update-engine');
+    const btnInstallFfmpeg = document.getElementById('btn-error-install-ffmpeg');
 
-    const friendly = (err.data && err.data.error_friendly) ? err.data.error_friendly : err.message;
-    const suggestion = (err.data && err.data.error_suggestion) 
-      ? err.data.error_suggestion 
-      : 'Make sure the URL is accessible and the media is public.';
-    const technical = (err.data && err.data.error_technical) ? err.data.error_technical : (err.stack || err.message);
+    const safeFriendly = friendly || 'Unable to download media from this source';
+    const safeSuggestion = suggestion || 'Make sure the URL is accessible and the media is public.';
+    const safeTechnical = technical || 'No additional logs.';
+    const code = (errorCode || '').toUpperCase();
+    const source = errorSource || '';
 
-    friendlyEl.textContent = friendly;
-    if (suggestionEl) suggestionEl.textContent = suggestion;
-    techEl.textContent = technical;
+    if (friendlyEl) friendlyEl.textContent = safeFriendly;
+    if (suggestionEl) suggestionEl.textContent = safeSuggestion;
+    if (techEl) techEl.textContent = safeTechnical;
 
-    if (actionRow) {
-      const combined = (friendly + ' ' + suggestion + ' ' + technical).toLowerCase();
-      if (combined.includes('bot') || combined.includes('cookie') || combined.includes('sign in')) {
-        actionRow.style.display = 'block';
+    if (metaBadges) {
+      if (code || source) {
+        if (sourceBadge) sourceBadge.textContent = source || 'Engine';
+        if (codeChip) codeChip.textContent = code || 'ERROR';
+        metaBadges.style.display = 'flex';
       } else {
-        actionRow.style.display = 'none';
+        metaBadges.style.display = 'none';
       }
     }
 
+    const combined = `${safeFriendly} ${safeSuggestion} ${safeTechnical}`.toLowerCase();
+    const showCookie = ['BOT_CHECK', 'AGE_RESTRICTED', 'AUTH_REQUIRED', 'COOKIE_LOCKED'].includes(code)
+      || combined.includes('bot') || combined.includes('cookie') || combined.includes('sign in');
+    const showUpdate = ['ENGINE_OUTDATED', 'EXTRACTOR_ERROR'].includes(code)
+      || combined.includes('outdated') || combined.includes('update yt-dlp');
+    const showFfmpeg = code === 'FFMPEG_MISSING' || combined.includes('ffmpeg is missing') || combined.includes('ffmpeg not found');
+
+    if (btnCookie) btnCookie.style.display = showCookie ? 'inline-flex' : 'none';
+    if (btnUpdateEngine) btnUpdateEngine.style.display = showUpdate ? 'inline-flex' : 'none';
+    if (btnInstallFfmpeg) btnInstallFfmpeg.style.display = showFfmpeg ? 'inline-flex' : 'none';
+
+    if (actionRow) {
+      actionRow.style.display = (showCookie || showUpdate || showFfmpeg) ? 'flex' : 'none';
+    }
+
     errCard.style.display = 'flex';
+  }
+
+  showAnalyzeError(err) {
+    const skel = document.getElementById('analyze-skeleton');
+    if (skel) skel.style.display = 'none';
+
+    const data = (err && err.data) ? err.data : {};
+    this.renderErrorCardState({
+      friendly: data.error_friendly || (err && err.message),
+      suggestion: data.error_suggestion,
+      technical: data.error_technical || (err && (err.stack || err.message)),
+      errorCode: data.error_code,
+      errorSource: data.error_source
+    });
     Components.showToast('Unable to extract media from this URL.', 'error');
+  }
+
+  setupQuickBar() {
+    const quickCookie = document.getElementById('quick-cookie-browser');
+    const quickChannel = document.getElementById('quick-engine-channel');
+    const btnErrorUpdate = document.getElementById('btn-error-update-engine');
+    const btnErrorFfmpeg = document.getElementById('btn-error-install-ffmpeg');
+
+    if (quickCookie) {
+      quickCookie.addEventListener('change', async () => {
+        const val = quickCookie.value;
+        if (val === 'file') {
+          if (!this.settings.cookie_file) {
+            this.syncQuickSelectors();
+            this.switchTab('settings');
+            Components.showToast('Upload or browse a cookies.txt file in Settings.', 'info');
+            return;
+          }
+          try {
+            this.settings = await api.updateSettings({ cookie_browser: 'none' });
+            const settingBrowser = document.getElementById('setting-cookie-browser');
+            if (settingBrowser) settingBrowser.value = 'none';
+            Components.showToast('Switched authentication to cookies.txt file.', 'success');
+            this.loadSystemStatus();
+          } catch (e) {
+            Components.showToast(`Failed to switch cookies mode: ${e.message}`, 'error');
+          }
+          return;
+        }
+
+        try {
+          this.settings = await api.updateSettings({ cookie_browser: val });
+          const settingBrowser = document.getElementById('setting-cookie-browser');
+          if (settingBrowser) settingBrowser.value = val;
+          const label = val === 'none' ? 'Public (No Cookies)' : `${val.charAt(0).toUpperCase() + val.slice(1)} cookies`;
+          Components.showToast(`Auth mode updated: ${label}`, 'success');
+          this.loadSystemStatus();
+        } catch (e) {
+          Components.showToast(`Failed to update auth mode: ${e.message}`, 'error');
+          this.syncQuickSelectors();
+        }
+      });
+    }
+
+    if (quickChannel) {
+      quickChannel.addEventListener('change', async () => {
+        const channel = quickChannel.value;
+        try {
+          const res = await api.setEngineChannel(channel);
+          this.settings.engine_channel = (res && res.channel) ? res.channel : channel;
+          const settingChannel = document.getElementById('setting-engine-channel');
+          if (settingChannel) settingChannel.value = this.settings.engine_channel;
+          Components.showToast(`Engine channel switched to ${this.settings.engine_channel}.`, 'success');
+          this.loadSystemStatus();
+        } catch (e) {
+          Components.showToast(`Failed to switch engine channel: ${e.message}`, 'error');
+          this.syncQuickSelectors();
+        }
+      });
+    }
+
+    if (btnErrorUpdate) {
+      btnErrorUpdate.addEventListener('click', async () => {
+        const origText = btnErrorUpdate.textContent;
+        btnErrorUpdate.disabled = true;
+        btnErrorUpdate.textContent = 'Updating Engine...';
+        try {
+          const res = await api.updateYtdlpCore(this.settings.engine_channel || null);
+          Components.showToast((res && res.message) || 'Engine updated!', 'success');
+          await this.loadSystemStatus();
+          const errCard = document.getElementById('analyze-error');
+          if (errCard) errCard.style.display = 'none';
+          if (this.lastAnalyzeText) {
+            await this.analyzeInput(this.lastAnalyzeText);
+          }
+        } catch (e) {
+          Components.showToast(`Engine update failed: ${e.message}`, 'error');
+        } finally {
+          btnErrorUpdate.disabled = false;
+          btnErrorUpdate.textContent = origText;
+        }
+      });
+    }
+
+    if (btnErrorFfmpeg) {
+      btnErrorFfmpeg.addEventListener('click', async () => {
+        const origText = btnErrorFfmpeg.textContent;
+        btnErrorFfmpeg.disabled = true;
+        btnErrorFfmpeg.textContent = 'Installing FFmpeg...';
+        try {
+          const res = await api.installFfmpeg();
+          Components.showToast((res && res.message) || 'FFmpeg installed successfully!', 'success');
+          await this.loadSystemStatus();
+          const errCard = document.getElementById('analyze-error');
+          if (errCard) errCard.style.display = 'none';
+        } catch (e) {
+          Components.showToast(`FFmpeg install failed: ${e.message}`, 'error');
+        } finally {
+          btnErrorFfmpeg.disabled = false;
+          btnErrorFfmpeg.textContent = origText;
+        }
+      });
+    }
+  }
+
+  syncQuickSelectors() {
+    const quickCookie = document.getElementById('quick-cookie-browser');
+    if (quickCookie) {
+      const browserVal = this.settings.cookie_browser || 'none';
+      if (this.settings.cookie_file && browserVal === 'none') {
+        quickCookie.value = 'file';
+      } else {
+        quickCookie.value = browserVal;
+      }
+    }
+    const quickChannel = document.getElementById('quick-engine-channel');
+    if (quickChannel) {
+      quickChannel.value = this.settings.engine_channel || 'stable';
+    }
+  }
+
+  setupClipboardWatcher() {
+    if (api.isNativeMobile()) return;
+    const pill = document.getElementById('clipboard-detect-pill');
+    const urlLabel = document.getElementById('clipboard-pill-url');
+    const btnAnalyzePill = document.getElementById('btn-clipboard-analyze');
+    const btnDismissPill = document.getElementById('btn-clipboard-dismiss');
+    const urlInput = document.getElementById('single-url-input');
+    const btnClear = document.getElementById('btn-clear');
+
+    if (!pill || !urlLabel || !btnAnalyzePill || !btnDismissPill) return;
+
+    let currentClipUrl = '';
+
+    btnAnalyzePill.addEventListener('click', () => {
+      if (!currentClipUrl) return;
+      pill.style.display = 'none';
+      if (urlInput) {
+        urlInput.value = currentClipUrl;
+        if (btnClear) btnClear.style.display = 'flex';
+        this.instantDetectPlatform(currentClipUrl);
+      }
+      this.analyzeInput(currentClipUrl);
+    });
+
+    btnDismissPill.addEventListener('click', () => {
+      if (currentClipUrl) {
+        this.lastDismissedClipboardUrl = currentClipUrl;
+      }
+      pill.style.display = 'none';
+    });
+
+    const checkClipboardOnFocus = async () => {
+      if (document.hidden || this.currentTab !== 'single') return;
+      try {
+        const res = await api.getClipboard();
+        const text = (res && res.text) ? res.text.trim() : '';
+        if (!text || text.length > 512 || /[\s\r\n]/.test(text)) return;
+        if (!/^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(text)) return;
+
+        const existingVal = urlInput ? urlInput.value.trim() : '';
+        if (text === existingVal || text === this.lastDismissedClipboardUrl) return;
+
+        currentClipUrl = text;
+        urlLabel.textContent = text;
+        urlLabel.title = text;
+        pill.style.display = 'flex';
+      } catch (e) {
+        // Silent ignore when clipboard unavailable
+      }
+    };
+
+    window.addEventListener('focus', () => {
+      setTimeout(checkClipboardOnFocus, 180);
+    });
   }
 
   // Start single download
@@ -823,6 +1051,7 @@ class DroplyApp {
       });
 
       this.activeSingleTaskId = task.id;
+      this.heroTaskId = task.id;
 
       // Show progress card
       document.getElementById('media-card').style.display = 'none';
@@ -900,9 +1129,13 @@ class DroplyApp {
     const container = document.getElementById('downloader-queue-list');
     if (!container) return;
 
+    const visibleTasks = (this.tasks || []).filter(t => t.id !== this.heroTaskId);
     container.innerHTML = '';
-    if (!this.tasks || this.tasks.length === 0) {
+    if (visibleTasks.length === 0) {
       this.updateRecentDownloadsHeader();
+      if (this.heroTaskId) {
+        return;
+      }
       container.innerHTML = `
         <div class="downloader-cat-idle">
           <svg class="cat-idle-svg" viewBox="0 0 120 70" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -924,7 +1157,7 @@ class DroplyApp {
       return;
     }
 
-    this.tasks.forEach(t => {
+    visibleTasks.forEach(t => {
       try {
         const card = Components.renderQueueItem(t);
         if (card) container.appendChild(card);
@@ -941,7 +1174,7 @@ class DroplyApp {
     const countEl = document.getElementById('recent-downloads-count');
     if (!header || !countEl) return;
 
-    const visibleCount = this.tasks.length;
+    const visibleCount = (this.tasks || []).filter(t => t.id !== this.heroTaskId).length;
     countEl.textContent = visibleCount;
     header.style.display = visibleCount > 0 ? 'flex' : 'none';
   }
@@ -965,7 +1198,7 @@ class DroplyApp {
               this.renderQueueList();
             } else {
               // Update existing cards in-place smoothly without blinking
-              freshTasks.forEach(t => Components.updateQueueItem(t));
+              freshTasks.filter(t => t.id !== this.heroTaskId).forEach(t => Components.updateQueueItem(t));
             }
 
             if (this.activeSingleTaskId) {
@@ -976,13 +1209,16 @@ class DroplyApp {
                   this.handleSingleSuccess(single);
                 } else if (single.status === 'failed') {
                   this.activeSingleTaskId = null;
+                  this.heroTaskId = null;
+                  this.renderQueueList();
                   document.getElementById('single-download-card').style.display = 'none';
-                  const errCard = document.getElementById('analyze-error');
-                  if (errCard) {
-                    document.getElementById('error-friendly-text').textContent = single.error_friendly || 'Download failed.';
-                    document.getElementById('error-tech-log').textContent = single.error_technical || 'No additional logs.';
-                    errCard.style.display = 'flex';
-                  }
+                  this.renderErrorCardState({
+                    friendly: single.error_friendly || 'Download failed.',
+                    suggestion: single.error_suggestion,
+                    technical: single.error_technical || 'No additional logs.',
+                    errorCode: single.error_code,
+                    errorSource: single.error_source
+                  });
                 } else if (single.status === 'cancelled') {
                   this.activeSingleTaskId = null;
                   document.getElementById('single-download-card').style.display = 'none';
@@ -1016,15 +1252,34 @@ class DroplyApp {
 
     if (searchInput && container) {
       searchInput.addEventListener('input', () => {
-        const query = searchInput.value.toLowerCase().trim();
-        const cards = container.querySelectorAll('.history-card');
-        cards.forEach(card => {
-          const titleEl = card.querySelector('.history-filename');
-          const title = titleEl ? titleEl.textContent.toLowerCase() : '';
-          card.style.display = (!query || title.includes(query)) ? 'grid' : 'none';
-        });
+        this.renderLibraryView();
       });
     }
+
+    document.querySelectorAll('.lib-tab-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const view = btn.getAttribute('data-view') || 'history';
+        this.libraryView = view;
+        document.querySelectorAll('.lib-tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+        if (btnClearHist) {
+          btnClearHist.style.visibility = view === 'history' ? 'visible' : 'hidden';
+          btnClearHist.style.pointerEvents = view === 'history' ? 'auto' : 'none';
+        }
+        if (view === 'files') {
+          await this.loadDiskFiles();
+        } else {
+          this.renderLibraryView();
+        }
+      });
+    });
+
+    document.querySelectorAll('.kind-pill-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        this.libraryKindFilter = btn.getAttribute('data-kind') || 'all';
+        document.querySelectorAll('.kind-pill-btn').forEach(b => b.classList.toggle('active', b === btn));
+        this.renderLibraryView();
+      });
+    });
 
     if (btnOpenFolder) {
       btnOpenFolder.addEventListener('click', async () => {
@@ -1056,12 +1311,25 @@ class DroplyApp {
           await api.openFile(path, id);
         } else if (action === 'reveal') {
           await api.revealFile(path, id);
+        } else if (action === 'open-folder') {
+          await api.revealFile(path, id);
         } else if (action === 'delete-hist') {
           await api.deleteHistoryItem(id);
           const card = document.getElementById(`hist-item-${id}`);
           if (card) card.remove();
           await this.loadHistory();
           Components.showToast('Removed record from history.', 'info');
+        } else if (action === 'delete-disk-file') {
+          const name = target.getAttribute('data-name') || path.split(/[\\/]/).pop() || 'this file';
+          if (!confirm(`Permanently delete "${name}" from disk? This cannot be undone.`)) return;
+          try {
+            await api.deleteLibraryFile(path);
+            this.diskFiles = (this.diskFiles || []).filter(f => f.path !== path);
+            this.renderLibraryView();
+            Components.showToast(`Deleted "${name}" from disk.`, 'info');
+          } catch (err) {
+            Components.showToast(`Failed to delete file: ${err.message}`, 'error');
+          }
         }
       });
     }
@@ -1070,51 +1338,89 @@ class DroplyApp {
   async loadHistory() {
     try {
       const items = await api.getHistory();
-      const container = document.getElementById('history-items-container');
-      const emptyState = document.getElementById('history-empty-state');
-
-      // Filter out any 0-byte ghost entries or entries without a file path
-      const validItems = (items || []).filter(it => it.file_path && (it.file_size > 0 || it.status === 'completed'));
-
-      // Update statistics
-      let totalBytes = 0;
-      let completedCount = 0;
-      validItems.forEach(it => {
-        completedCount++;
-        const sz = it.file_size || it.filesize || it.downloaded_bytes || it.total_bytes || 0;
-        totalBytes += Number(sz) || 0;
-      });
-
-      const statTotal = document.getElementById('hist-stat-total');
-      const statCompleted = document.getElementById('hist-stat-completed');
-      const statSize = document.getElementById('hist-stat-size');
-      const statFolder = document.getElementById('hist-stat-folder');
-
-      if (statTotal) statTotal.textContent = validItems.length;
-      if (statCompleted) statCompleted.textContent = completedCount;
-      if (statSize) statSize.textContent = Components.formatBytes(totalBytes);
-      if (statFolder) statFolder.textContent = this.settings.download_dir || 'Downloads/Droply';
-
-      if (emptyState) {
-        emptyState.style.display = validItems.length === 0 ? 'block' : 'none';
+      this.historyItems = (items || []).filter(it => it.file_path && (it.file_size > 0 || it.status === 'completed'));
+      if (this.libraryView === 'files') {
+        await this.loadDiskFiles();
+      } else {
+        this.renderLibraryView();
       }
-
-      if (container) {
-        container.innerHTML = '';
-        if (validItems.length > 0) {
-          validItems.forEach(it => {
-            try {
-              const card = Components.renderHistoryItem(it);
-              if (card) container.appendChild(card);
-            } catch (cardErr) {
-              console.error("Error rendering history item card:", cardErr, it);
-            }
-          });
-        }
-      }
-
     } catch (e) {
       console.error("Load history error:", e);
+    }
+  }
+
+  async loadDiskFiles() {
+    try {
+      const data = await api.getLibraryFiles();
+      this.diskFiles = (data && Array.isArray(data.items)) ? data.items : [];
+      this.renderLibraryView();
+    } catch (e) {
+      console.error("Load disk files error:", e);
+      Components.showToast(`Failed to scan library folder: ${e.message}`, 'error');
+    }
+  }
+
+  renderLibraryView() {
+    const container = document.getElementById('history-items-container');
+    const emptyState = document.getElementById('history-empty-state');
+    const searchInput = document.getElementById('hist-search-input');
+    const query = searchInput ? searchInput.value.toLowerCase().trim() : '';
+
+    const sourceItems = this.libraryView === 'files' ? (this.diskFiles || []) : (this.historyItems || []);
+
+    const filtered = sourceItems.filter(it => {
+      if (this.libraryView === 'files') {
+        if (this.libraryKindFilter !== 'all' && it.kind !== this.libraryKindFilter) return false;
+        if (query) {
+          const hay = `${it.name || ''} ${it.folder || ''} ${it.ext || ''}`.toLowerCase();
+          if (!hay.includes(query)) return false;
+        }
+        return true;
+      }
+
+      const fmtStr = String(it.format_label || '').toLowerCase();
+      const isAudio = Boolean(it.is_audio || fmtStr.includes('audio'));
+      if (this.libraryKindFilter === 'audio' && !isAudio) return false;
+      if (this.libraryKindFilter === 'video' && isAudio) return false;
+      if (query) {
+        const hay = `${it.filename || ''} ${it.title || ''} ${it.platform || ''}`.toLowerCase();
+        if (!hay.includes(query)) return false;
+      }
+      return true;
+    });
+
+    let totalBytes = 0;
+    sourceItems.forEach(it => {
+      const sz = it.size_bytes || it.file_size || it.filesize || it.downloaded_bytes || it.total_bytes || 0;
+      totalBytes += Number(sz) || 0;
+    });
+
+    const statTotal = document.getElementById('hist-stat-total');
+    const statCompleted = document.getElementById('hist-stat-completed');
+    const statSize = document.getElementById('hist-stat-size');
+    const statFolder = document.getElementById('hist-stat-folder');
+
+    if (statTotal) statTotal.textContent = sourceItems.length;
+    if (statCompleted) statCompleted.textContent = filtered.length;
+    if (statSize) statSize.textContent = Components.formatBytes(totalBytes);
+    if (statFolder) statFolder.textContent = this.settings.download_dir || 'Downloads/Droply';
+
+    if (emptyState) {
+      emptyState.style.display = filtered.length === 0 ? 'block' : 'none';
+    }
+
+    if (container) {
+      container.innerHTML = '';
+      filtered.forEach(it => {
+        try {
+          const card = this.libraryView === 'files'
+            ? Components.renderDiskFileItem(it)
+            : Components.renderHistoryItem(it);
+          if (card) container.appendChild(card);
+        } catch (cardErr) {
+          console.error("Error rendering library item card:", cardErr, it);
+        }
+      });
     }
   }
 
@@ -1203,7 +1509,8 @@ class DroplyApp {
         if (cookieInput) cookieInput.value = '';
         this.settings.cookie_file = '';
         try {
-          await api.updateSettings({ cookie_file: '' });
+          await api.deleteCookies();
+          this.syncQuickSelectors();
           Components.showToast('Cleared custom cookies file.', 'info');
           this.loadSystemStatus();
         } catch (e) {
@@ -1226,12 +1533,24 @@ class DroplyApp {
       });
     }
 
+    const dlSubtitlesToggle = document.getElementById('setting-download-subtitles');
+    const subLangSelect = document.getElementById('setting-subtitle-langs');
+    if (dlSubtitlesToggle && subLangSelect) {
+      dlSubtitlesToggle.addEventListener('change', () => {
+        subLangSelect.disabled = !dlSubtitlesToggle.checked;
+      });
+    }
+
     if (btnSave) {
       btnSave.addEventListener('click', async () => {
         const dirInput = document.getElementById('setting-dir-input');
         const vQual = document.getElementById('setting-video-quality');
         const aCodec = document.getElementById('setting-audio-codec');
         const notif = document.getElementById('setting-notifications');
+        const embedMeta = document.getElementById('setting-embed-metadata');
+        const dlSubtitles = document.getElementById('setting-download-subtitles');
+        const subLangs = document.getElementById('setting-subtitle-langs');
+        const engineChan = document.getElementById('setting-engine-channel');
         const cookieBrowser = document.getElementById('setting-cookie-browser');
         const activeThemeChip = document.querySelector('.theme-chip.active');
         const selectedTheme = (activeThemeChip ? activeThemeChip.getAttribute('data-theme') : null) || ThemeManager.currentTheme || 'dark';
@@ -1242,6 +1561,10 @@ class DroplyApp {
           default_audio_format: aCodec ? aCodec.value : (this.settings.default_audio_format || 'mp3'),
           max_concurrent_downloads: sliderConcurrent ? parseInt(sliderConcurrent.value, 10) : (this.settings.max_concurrent_downloads || 3),
           notifications: notif ? notif.checked : (this.settings.notifications !== false),
+          embed_metadata: embedMeta ? embedMeta.checked : (this.settings.embed_metadata !== false),
+          download_subtitles: dlSubtitles ? dlSubtitles.checked : Boolean(this.settings.download_subtitles),
+          subtitle_langs: subLangs && subLangs.value.trim() ? subLangs.value.trim() : (this.settings.subtitle_langs || 'en'),
+          engine_channel: engineChan ? engineChan.value : (this.settings.engine_channel || 'stable'),
           cookie_browser: cookieBrowser ? cookieBrowser.value : (this.settings.cookie_browser || 'none'),
           cookie_file: cookieInput ? cookieInput.value.trim() : (this.settings.cookie_file || ''),
           theme: selectedTheme
@@ -1254,6 +1577,7 @@ class DroplyApp {
           if (this.settings.theme) {
             ThemeManager.setTheme(this.settings.theme);
           }
+          this.syncQuickSelectors();
           Components.showToast('Preferences saved successfully!', 'success');
           this.loadSystemStatus();
         } catch (e) {
@@ -1287,6 +1611,30 @@ class DroplyApp {
       const notif = document.getElementById('setting-notifications');
       if (notif) notif.checked = this.settings.notifications !== false;
 
+      const embedMeta = document.getElementById('setting-embed-metadata');
+      if (embedMeta) embedMeta.checked = this.settings.embed_metadata !== false;
+
+      const dlSubtitles = document.getElementById('setting-download-subtitles');
+      if (dlSubtitles) dlSubtitles.checked = Boolean(this.settings.download_subtitles);
+
+      const subLangs = document.getElementById('setting-subtitle-langs');
+      if (subLangs) {
+        const savedLang = this.settings.subtitle_langs || 'en';
+        if (!Array.from(subLangs.options).some(opt => opt.value === savedLang)) {
+          const opt = document.createElement('option');
+          opt.value = savedLang;
+          opt.textContent = savedLang;
+          subLangs.appendChild(opt);
+        }
+        subLangs.value = savedLang;
+        if (dlSubtitles) {
+          subLangs.disabled = !dlSubtitles.checked;
+        }
+      }
+
+      const engineChan = document.getElementById('setting-engine-channel');
+      if (engineChan) engineChan.value = this.settings.engine_channel || 'stable';
+
       const cookieInput = document.getElementById('setting-cookie-input');
       if (cookieInput) {
         cookieInput.value = this.settings.cookie_file || '';
@@ -1296,6 +1644,8 @@ class DroplyApp {
       if (cookieBrowserSelect) {
         cookieBrowserSelect.value = this.settings.cookie_browser || 'none';
       }
+
+      this.syncQuickSelectors();
 
       if (this.settings.theme) {
         ThemeManager.setTheme(this.settings.theme);
@@ -1308,19 +1658,20 @@ class DroplyApp {
   async loadSystemStatus() {
     try {
       const status = await api.getSystemStatus();
-      const appVer = status.app_version || 'v1.4.4';
+      const appVer = status.app_version || 'v1.4.5';
       const rawYtdlp = status.ytdlp_version;
 
       const verPill = document.getElementById('header-version-pill');
       if (verPill) verPill.textContent = appVer;
 
       const enginePill = document.getElementById('header-engine-pill');
+      const chanSuffix = status.engine_channel === 'nightly' ? ' (nightly)' : '';
       if (enginePill) {
         if (rawYtdlp && rawYtdlp !== 'unknown' && rawYtdlp !== 'installed') {
           const cleanVer = rawYtdlp.startsWith('v') ? rawYtdlp.slice(1) : rawYtdlp;
-          enginePill.textContent = `Engine v${cleanVer}`;
+          enginePill.textContent = `Engine v${cleanVer}${chanSuffix}`;
         } else {
-          enginePill.textContent = 'Engine Active';
+          enginePill.textContent = `Engine Active${chanSuffix}`;
         }
       }
 
@@ -1347,7 +1698,16 @@ class DroplyApp {
       }
 
       const diagFfmpeg = document.getElementById('diag-ffmpeg');
-      if (diagFfmpeg) diagFfmpeg.textContent = status.ffmpeg_ready ? 'Bundled v7.1 (Active)' : 'Not Available';
+      if (diagFfmpeg) {
+        diagFfmpeg.textContent = status.ffmpeg_ready ? 'Ready (Active)' : 'Not Installed';
+        diagFfmpeg.className = status.ffmpeg_ready ? 'diag-val highlight' : 'diag-val';
+      }
+
+      const diagDeno = document.getElementById('diag-deno');
+      if (diagDeno) {
+        diagDeno.textContent = status.deno_ready ? 'Ready (Active)' : 'Not Installed';
+        diagDeno.className = status.deno_ready ? 'diag-val highlight' : 'diag-val';
+      }
 
       const diagPython = document.getElementById('diag-python');
       if (diagPython) diagPython.textContent = `Python ${status.python_version}`;
@@ -1488,7 +1848,7 @@ class DroplyApp {
       const curVerEl = document.getElementById('update-cur-ver');
       const newVerEl = document.getElementById('update-new-ver');
 
-      if (curVerEl) curVerEl.textContent = 'v1.4.4';
+      if (curVerEl) curVerEl.textContent = 'v1.4.5';
       if (newVerEl) newVerEl.textContent = '...';
       if (titleEl) titleEl.textContent = 'Checking for Updates...';
       if (descEl) descEl.textContent = 'Contacting update servers to verify Droply release and platform core engine status...';
@@ -1497,8 +1857,8 @@ class DroplyApp {
       try {
         const info = await api.checkUpdates();
         currentUpdateInfo = info;
-        const appInst = info.app_installed || 'v1.4.4';
-        const appLatest = info.app_latest || 'v1.4.4';
+        const appInst = info.app_installed || 'v1.4.5';
+        const appLatest = info.app_latest || 'v1.4.5';
         const isUpToDate = Boolean(info.app_up_to_date);
 
         if (curVerEl) curVerEl.textContent = appInst;
@@ -1536,8 +1896,8 @@ class DroplyApp {
           downloadState = 'can-download';
         }
       } catch (e) {
-        if (curVerEl) curVerEl.textContent = 'v1.4.4';
-        if (newVerEl) newVerEl.textContent = 'v1.4.4';
+        if (curVerEl) curVerEl.textContent = 'v1.4.5';
+        if (newVerEl) newVerEl.textContent = 'v1.4.5';
         if (titleEl) titleEl.textContent = 'Droply Core Engine';
         if (descEl) descEl.textContent = 'Verified online. You can check the embedded yt-dlp core engine.';
         if (changelogEl) changelogEl.innerHTML = renderChangelog('');
@@ -1876,11 +2236,16 @@ class DroplyApp {
 
       if (this.activeSingleTaskId === task.id) {
         this.activeSingleTaskId = null;
+        this.heroTaskId = null;
+        this.renderQueueList();
         document.getElementById('single-download-card').style.display = 'none';
-        const errCard = document.getElementById('analyze-error');
-        document.getElementById('error-friendly-text').textContent = task.error_friendly || 'Download failed.';
-        document.getElementById('error-tech-log').textContent = task.error_technical || 'No additional logs.';
-        errCard.style.display = 'flex';
+        this.renderErrorCardState({
+          friendly: task.error_friendly || 'Download failed.',
+          suggestion: task.error_suggestion,
+          technical: task.error_technical || 'No additional logs.',
+          errorCode: task.error_code,
+          errorSource: task.error_source
+        });
       }
 
       Components.updateQueueItem(task);
@@ -1978,6 +2343,7 @@ class DroplyApp {
 
   handleSingleSuccess(task) {
     this.activeSingleTaskId = null;
+    this.heroTaskId = task.id;
     document.getElementById('single-download-card').style.display = 'none';
     const errCard = document.getElementById('analyze-error');
     if (errCard) errCard.style.display = 'none';
@@ -1993,6 +2359,7 @@ class DroplyApp {
     btnPlay.setAttribute('data-id', task.id || '');
 
     successCard.style.display = 'flex';
+    this.renderQueueList();
     Components.showToast('Download completed successfully!', 'success');
     this.loadHistory();
   }

@@ -790,6 +790,57 @@ class DroplyAPI {
     });
   }
 
+  async deleteCookies() {
+    if (this.isNativeMobile()) {
+      return { status: 'error', message: 'Not supported on mobile' };
+    }
+    return this.request('/api/auth/cookies', {
+      method: 'DELETE'
+    });
+  }
+
+  async getEngineChannel() {
+    if (this.isNativeMobile()) {
+      return { channel: 'stable' };
+    }
+    return this.request('/api/system/engine-channel');
+  }
+
+  async setEngineChannel(channel) {
+    if (this.isNativeMobile()) {
+      return { status: 'error', message: 'Not supported on mobile' };
+    }
+    return this.request('/api/system/engine-channel', {
+      method: 'POST',
+      body: JSON.stringify({ channel })
+    });
+  }
+
+  async installFfmpeg() {
+    if (this.isNativeMobile()) {
+      return { status: 'error', message: 'Not supported on mobile' };
+    }
+    return this.request('/api/system/install-ffmpeg', {
+      method: 'POST'
+    });
+  }
+
+  async getLibraryFiles() {
+    if (this.isNativeMobile()) {
+      return { items: [], total_count: 0, total_bytes: 0 };
+    }
+    return this.request('/api/library/files');
+  }
+
+  async deleteLibraryFile(filePath) {
+    if (this.isNativeMobile()) {
+      return { status: 'error', message: 'Not supported on mobile' };
+    }
+    return this.request(`/api/library/file?path=${encodeURIComponent(filePath)}`, {
+      method: 'DELETE'
+    });
+  }
+
   async openFolder(path = null) {
     if (this.isNativeMobile()) {
       if (typeof window.DroplyAndroid !== 'undefined') {
@@ -855,22 +906,22 @@ class DroplyAPI {
         return new Promise((resolve) => {
           const handler = (e) => {
             window.removeEventListener('droply_update_checked', handler);
-            resolve(e.detail || { app_installed: 'v1.4.4', app_latest: 'v1.4.4', app_up_to_date: true });
+            resolve(e.detail || { app_installed: 'v1.4.5', app_latest: 'v1.4.5', app_up_to_date: true });
           };
           window.addEventListener('droply_update_checked', handler);
           window.DroplyAndroid.checkUpdates();
           setTimeout(() => {
             window.removeEventListener('droply_update_checked', handler);
-            resolve({ app_installed: 'v1.4.4', app_latest: 'v1.4.4', app_up_to_date: true, ytdlp_installed: 'Embedded', ytdlp_latest: 'Embedded', ytdlp_up_to_date: true });
+            resolve({ app_installed: 'v1.4.5', app_latest: 'v1.4.5', app_up_to_date: true, ytdlp_installed: 'Embedded', ytdlp_latest: 'Embedded', ytdlp_up_to_date: true });
           }, 6000);
         });
       }
-      return { app_installed: 'v1.4.4', app_latest: 'v1.4.4', app_up_to_date: true, ytdlp_installed: 'Embedded', ytdlp_latest: 'Embedded', ytdlp_up_to_date: true };
+      return { app_installed: 'v1.4.5', app_latest: 'v1.4.5', app_up_to_date: true, ytdlp_installed: 'Embedded', ytdlp_latest: 'Embedded', ytdlp_up_to_date: true };
     }
     return this.request('/api/system/check-updates');
   }
 
-  async updateYtdlpCore() {
+  async updateYtdlpCore(channel = null) {
     if (this.isNativeMobile()) {
       if (typeof window.DroplyAndroid !== 'undefined' && typeof window.DroplyAndroid.updateYtdlpCore === 'function') {
         return new Promise((resolve) => {
@@ -888,7 +939,8 @@ class DroplyAPI {
       }
       return { status: 'success', message: 'yt-dlp core verified up to date.' };
     }
-    return this.request('/api/system/update-ytdlp', { method: 'POST' });
+    const qs = channel ? `?channel=${encodeURIComponent(channel)}` : '';
+    return this.request(`/api/system/update-ytdlp${qs}`, { method: 'POST' });
   }
 
   async getSystemStatus() {

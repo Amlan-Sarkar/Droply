@@ -8,12 +8,13 @@ import os
 import time
 from pathlib import Path
 from typing import List, Dict, Any, Optional
+from .win_hardening import get_config_dir
 
 
 class HistoryManager:
     def __init__(self, config_dir: Path = None):
         if config_dir is None:
-            self.config_dir = Path.home() / ".droply"
+            self.config_dir = get_config_dir()
         else:
             self.config_dir = config_dir
 

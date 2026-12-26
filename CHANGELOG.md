@@ -2,6 +2,22 @@
 
 All notable changes to Droply will be documented in this file.
 
+## [1.4.5]
+
+- **Windows Download Engine & Reliability Upgrades:**
+  - Upgraded `yt-dlp` core (`>=2026.12.12`) with bundled `yt-dlp-ejs` JavaScript challenge solvers, automatic **Deno** runtime setup & periodic sync, and `curl_cffi` TLS impersonation.
+  - Added Windows junction/App Execution Alias (`WinError 448`) path hardening, Windows reserved filename sanitization, and persistent queue state across app restarts (`queue.json`).
+  - Added true byte-level pause/resume (`continuedl`), 403/outdated-extractor auto-retry, 5-minute metadata caching, per-task isolated cookie files, and **Stable / Nightly** engine channel switching.
+  - Added optional embedded media metadata tags, cover art, and multi-language subtitle embedding.
+- **Desktop UI & Library Improvements:**
+  - Added inline **Auth / Cookies** and **Engine Channel** quick selectors plus non-intrusive clipboard URL detection on window focus.
+  - Added a live **Files on Disk** Library view with **All / Video / Audio** filtering, synced thumbnails, traversal-safe file deletion, and stabilized horizontal layout across tab switches.
+  - Added structured error source/code badges with 1-click fixes (Update Engine & Retry, 1-Click FFmpeg Install, and Cookie Settings shortcut).
+  - Fixed Windows Explorer "Open Containing Folder" argument quoting for paths containing spaces, eliminated duplicate progress cards on single downloads, and unified dark theme styling across all dropdowns.
+- **Android Native Rewrite (Experimental):**
+  - Rebuilt the Android app in native **Kotlin + Jetpack Compose** powered by `youtubedl-android` (`yt-dlp` + embedded FFmpeg NDK) with background foreground downloads and Scoped Storage MediaStore integration (`Movies/Droply`, `Music/Droply`).
+  - Added Droply switchable themes (**Neon Midnight**, **OLED Pure Black**, **Cyberpunk Cyan**), 10 video/audio quality options (`2160p` down to `480p`, `MP3`, `M4A`, `OPUS`, `WAV`), SAF `cookies.txt` import, and structured error quick actions.
+
 ## [1.4.4]
 
 - **Android Resting Cat & Empty State Proportions:**

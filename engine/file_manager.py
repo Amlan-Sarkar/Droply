@@ -10,13 +10,20 @@ import sys
 import shutil
 import subprocess
 from pathlib import Path
-from typing import Tuple, Optional
+from typing import Tuple, Optional, Union, Iterable
+
+WINDOWS_RESERVED_NAMES = {
+    "CON", "PRN", "AUX", "NUL",
+    "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+    "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+}
 
 
 def sanitize_filename(name: str, max_length: int = 200) -> str:
     """
     Sanitize string into a safe, valid filesystem filename for Windows/macOS/Linux.
-    Removes reserved characters: < > : " / \\ | ? * and control chars.
+    Removes reserved characters: < > : " / \\ | ? * and control chars, and avoids
+    Windows reserved device names (CON, PRN, NUL, etc.).
     """
     if not name:
         return "droply_media"
@@ -30,6 +37,9 @@ def sanitize_filename(name: str, max_length: int = 200) -> str:
 
     if not sanitized:
         sanitized = "downloaded_media"
+
+    if sanitized.upper() in WINDOWS_RESERVED_NAMES:
+        sanitized = f"{sanitized}_media"
 
     # Truncate to max_length while avoiding cutting in bad spots
     if len(sanitized) > max_length:
@@ -140,12 +150,14 @@ def open_in_folder(file_path: str) -> bool:
     try:
         real_path = resolve_existing_path(file_path)
         if real_path:
+            norm_path = os.path.normpath(real_path)
             if sys.platform == "win32":
-                subprocess.Popen(["explorer.exe", f"/select,{real_path}"], shell=False)
+                # Keep /select, as a separate argv token so paths with spaces aren't merged inside quotes
+                subprocess.Popen(["explorer.exe", "/select,", norm_path], shell=False)
                 return True
 
         # Fallback to containing folder
-        parent = os.path.dirname(os.path.abspath(file_path)) if file_path else None
+        parent = os.path.dirname(os.path.normpath(os.path.abspath(file_path))) if file_path else None
         if parent and os.path.isdir(parent):
             return open_folder(parent)
         return False
@@ -169,12 +181,53 @@ def open_file(file_path: str) -> bool:
         return False
 
 
+def is_safe_subpath(candidate: Union[str, Path], allowed_roots: Union[str, Path, Iterable[Union[str, Path]]]) -> bool:
+    """
+    Returns True if `candidate` resolves inside one of `allowed_roots`.
+    Protects against path traversal attacks across Windows/POSIX paths.
+    """
+    if not candidate:
+        return False
+    if isinstance(allowed_roots, (str, Path)):
+        roots = [allowed_roots]
+    else:
+        roots = list(allowed_roots)
+    try:
+        resolved = os.path.realpath(os.path.abspath(str(candidate)))
+        for root in roots:
+            if not root:
+                continue
+            root_resolved = os.path.realpath(os.path.abspath(str(root)))
+            try:
+                if resolved == root_resolved or os.path.commonpath([resolved, root_resolved]) == root_resolved:
+                    return True
+            except ValueError:
+                continue
+        return False
+    except Exception:
+        return False
+
+
 def get_default_download_dir() -> str:
-    """Return default user Downloads/Droply folder."""
-    home = Path.home()
-    default_dir = home / "Downloads" / "Droply"
-    default_dir.mkdir(parents=True, exist_ok=True)
-    return str(default_dir)
+    """Return default user Downloads/Droply folder with safe fallback for restricted environments."""
+    env_dir = os.environ.get("DROPLY_DOWNLOAD_DIR", "").strip()
+    if env_dir:
+        p = Path(env_dir)
+        p.mkdir(parents=True, exist_ok=True)
+        return str(p)
+
+    candidates = [
+        Path.home() / "Downloads" / "Droply",
+        Path.home() / ".droply" / "downloads",
+        Path.cwd() / "downloads",
+    ]
+    for cand in candidates:
+        try:
+            cand.mkdir(parents=True, exist_ok=True)
+            return str(cand)
+        except Exception:
+            continue
+    return str(Path.cwd())
 
 
 

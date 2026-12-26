@@ -3,7 +3,7 @@ import os
 import re
 
 def main():
-    tag = sys.argv[1] if len(sys.argv) > 1 else "v1.4.4"
+    tag = sys.argv[1] if len(sys.argv) > 1 else "v1.4.5"
     ver = tag.lstrip("v")
     
     notes = ""
@@ -34,7 +34,7 @@ def main():
     if has_apk:
         android_link = f"[Download Droply-Android.apk](https://github.com/Amlan-Sarkar/Droply/releases/download/{tag}/Droply-Android.apk)"
     else:
-        android_link = "⚠️ *Not generated in this build.* [Download validated APK (v1.3.5)](https://github.com/Amlan-Sarkar/Droply/releases/download/v1.3.5/Droply-Android.apk) · [All Releases](https://github.com/Amlan-Sarkar/Droply/releases)"
+        android_link = f"⚠️ *APK artifact not attached to this build.* [All Releases](https://github.com/Amlan-Sarkar/Droply/releases)"
 
     body = f"""### 🚀 What's New in this Release:
 {notes}
@@ -48,18 +48,18 @@ def main():
 | 🪟 **Windows 10 / 11** | **Setup Wizard (Recommended)** | [Download Droply-Setup.exe](https://github.com/Amlan-Sarkar/Droply/releases/download/{tag}/Droply-Setup.exe) |
 | 🪟 **Windows 10 / 11** | Standalone Portable ZIP | [Download Droply-Windows-x64.zip](https://github.com/Amlan-Sarkar/Droply/releases/download/{tag}/Droply-Windows-x64.zip) |
 
-*Tested on Windows 11. Run `Droply-Setup.exe` for an effortless modern setup with Start Menu and Desktop shortcuts (no administrator rights needed). Or extract the portable zip and run `Droply.exe`.*
+*Tested on Windows 10/11. Run `Droply-Setup.exe` for per-user setup with Start Menu and Desktop shortcuts (no administrator rights needed), or extract the portable zip and run `Droply.exe`.*
 
 ---
 
-### 🤖 Android (Experimental)
+### 🤖 Android (Experimental — Native Kotlin + Jetpack Compose)
 
 | Platform | Package | Direct Link |
 | :--- | :--- | :--- |
-| 🤖 **Android (7.0+)** | Standalone APK | {android_link} |
+| 🤖 **Android 7.0+ (ARM64 / ARMv7)** | Signed Release APK | {android_link} |
 
-> [!WARNING]
-> **Android is currently experimental:** The Android APK is provided for testing and community validation. Core download flows, storage paths, and UI interactions are under active development and may behave unexpectedly while mobile issues are being resolved.
+> [!NOTE]
+> **Android Experimental Preview:** Rebuilt on native Jetpack Compose + `youtubedl-android` (`yt-dlp` + embedded FFmpeg NDK) with background foreground downloads, MediaStore integration (`Movies/Droply`, `Music/Droply`), SAF `cookies.txt` import, multi-codec audio, and switchable Droply themes. Please report any device-specific issues!
 """
     output_path = "release_body.md"
     with open(output_path, "w", encoding="utf-8") as f:

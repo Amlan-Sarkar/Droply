@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Release Tag (e.g. v1.3.6)'
+        description: 'Release Tag (e.g. v1.4.5)'
         required: false
-        default: 'v1.4.3'
+        default: 'v1.4.5'
 
 permissions:
   contents: write
@@ -44,16 +44,27 @@ jobs:
         shell: pwsh
         run: |
           $tag = if ("${{ github.event_name }}" -eq "workflow_dispatch") { "${{ inputs.tag_name }}" } else { "${{ github.ref_name }}" }
-          if (-not $tag -or $tag -eq "") { $tag = "v1.4.3" }
+          if (-not $tag -or $tag -eq "") { $tag = "v1.4.5" }
           $tagClean = $tag.TrimStart('v')
           Write-Host "Configuring Droply version: $tag (Clean: $tagClean)"
           Set-Content -Path VERSION -Value $tagClean
           "DROPLY_VERSION=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append
           "RELEASE_VERSION_CLEAN=$tagClean" | Out-File -FilePath $env:GITHUB_ENV -Append
 
+      - name: Run Desktop Engine & API Tests
+        shell: pwsh
+        run: |
+          $tmp = "$env:RUNNER_TEMP\droply_test"
+          New-Item -ItemType Directory -Force -Path "$tmp\config", "$tmp\data", "$tmp\downloads" | Out-Null
+          $env:DROPLY_CONFIG_DIR = "$tmp\config"
+          $env:DROPLY_DATA_DIR = "$tmp\data"
+          $env:DROPLY_DOWNLOAD_DIR = "$tmp\downloads"
+          $env:PYTHONPATH = "."
+          python -m unittest tests/test_engine.py tests/test_api.py tests/test_hardening_and_updater.py -v
+
       - name: Build Standalone (Windows)
         run: |
-          pyinstaller --noconfirm --name Droply --onedir --windowed --noconsole --icon Droply.ico --splash "assets/splash.png" --add-data "web;web" --add-data "assets;assets" --add-data "Droply.ico;." --add-data "VERSION;." --collect-all imageio_ffmpeg --collect-all pywebview --collect-all pythonnet --hidden-import tkinter --hidden-import tkinter.filedialog --hidden-import uvicorn.logging --hidden-import uvicorn.protocols.http.auto --hidden-import uvicorn.protocols.websockets.auto --hidden-import uvicorn.lifespan.on app.py
+          pyinstaller --noconfirm --name Droply --onedir --windowed --noconsole --icon Droply.ico --splash "assets/splash.png" --add-data "web;web" --add-data "assets;assets" --add-data "Droply.ico;." --add-data "VERSION;." --collect-all imageio_ffmpeg --collect-all pywebview --collect-all pythonnet --collect-all yt_dlp --collect-all yt_dlp_ejs --collect-all curl_cffi --collect-data certifi --collect-submodules engine --collect-submodules server --hidden-import platformdirs --hidden-import tkinter --hidden-import tkinter.filedialog --hidden-import uvicorn.logging --hidden-import uvicorn.protocols.http.auto --hidden-import uvicorn.protocols.websockets.auto --hidden-import uvicorn.lifespan.on app.py
           New-Item -ItemType Directory -Force -Path dist/Droply/bin
           if (Get-Command ffmpeg -ErrorAction SilentlyContinue) {
             Copy-Item (Get-Command ffmpeg).Source -Destination dist/Droply/bin/ffmpeg.exe
@@ -103,32 +114,22 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Set up Python 3.11 for Chaquopy
-        id: setup-python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.5'
+          gradle-version: '8.7'
 
       - name: Grant Execute Permissions to Gradle
         run: chmod +x android/gradlew
 
-      - name: Build Android APK with Gradle
-        env:
-          PYTHON_BINARY_PATH: ${{ steps.setup-python.outputs.python-path }}
+      - name: Run Android Unit Tests & Build Signed APK
         run: |
           cd android
-          PY_BIN="${{ steps.setup-python.outputs.python-path }}"
-          echo "Using Python binary for Chaquopy: $PY_BIN"
-          ./gradlew assembleRelease -PpythonBinary="$PY_BIN" --no-daemon --stacktrace
+          ./gradlew testReleaseUnitTest assembleRelease --no-daemon --stacktrace
           cd ..
-          APK_FILE=$(find android/app/build/outputs/apk -name "*.apk" | head -n 1)
+          APK_FILE=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
           if [ -z "$APK_FILE" ]; then
-            echo "Error: No APK found after build!"
+            echo "Error: No signed release APK found after build!"
             exit 1
           fi
           cp "$APK_FILE" Droply-Android.apk
@@ -165,7 +166,7 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             TAG="${{ inputs.tag_name }}"
-            if [ -z "$TAG" ]; then TAG="v1.4.3"; fi
+            if [ -z "$TAG" ]; then TAG="v1.4.5"; fi
           else
             TAG="${{ github.ref_name }}"
           fi

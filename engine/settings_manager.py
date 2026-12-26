@@ -8,12 +8,13 @@ import os
 from pathlib import Path
 from typing import Dict, Any
 from .file_manager import get_default_download_dir
+from .win_hardening import get_config_dir
 
 
 class SettingsManager:
     def __init__(self, config_dir: Path = None):
         if config_dir is None:
-            self.config_dir = Path.home() / ".droply"
+            self.config_dir = get_config_dir()
         else:
             self.config_dir = config_dir
 
@@ -34,6 +35,10 @@ class SettingsManager:
             "auto_open_folder_on_finish": False,
             "cookie_file": "",
             "cookie_browser": "none",
+            "engine_channel": "stable",
+            "embed_metadata": True,
+            "download_subtitles": False,
+            "subtitle_langs": "en",
         }
 
     def _load(self) -> Dict[str, Any]:
