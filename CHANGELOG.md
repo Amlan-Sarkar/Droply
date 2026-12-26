@@ -15,8 +15,9 @@ All notable changes to Droply will be documented in this file.
   - Added structured error source/code badges with 1-click fixes (Update Engine & Retry, 1-Click FFmpeg Install, and Cookie Settings shortcut).
   - Fixed Windows Explorer "Open Containing Folder" argument quoting for paths containing spaces, eliminated duplicate progress cards on single downloads, and unified dark theme styling across all dropdowns.
 - **Android Native Rewrite (Experimental):**
-  - Rebuilt the Android app in native **Kotlin + Jetpack Compose** powered by `youtubedl-android` (`yt-dlp` + embedded FFmpeg NDK) with background foreground downloads and Scoped Storage MediaStore integration (`Movies/Droply`, `Music/Droply`).
-  - Added Droply switchable themes (**Neon Midnight**, **OLED Pure Black**, **Cyberpunk Cyan**), 10 video/audio quality options (`2160p` down to `480p`, `MP3`, `M4A`, `OPUS`, `WAV`), SAF `cookies.txt` import, and structured error quick actions.
+  - Rebuilt the Android app in native **Kotlin + Jetpack Compose** powered by `youtubedl-android` (`yt-dlp` + embedded FFmpeg NDK) with background foreground downloads, 0%–100% progress reporting, and Scoped Storage integration.
+  - Added selectable **Download Location** options in Settings (**Media Library** `Movies/Droply` & `Music/Droply`, **Downloads/Droply**, or a custom SAF folder via `OpenDocumentTree`).
+  - Added Droply branding, switchable themes (**Neon Midnight**, **OLED Pure Black**, **Cyberpunk Cyan**), 10 video/audio quality options (`2160p` down to `480p`, `MP3`, `M4A`, `OPUS`, `WAV`), SAF `cookies.txt` import, and structured error quick actions.
 
 ## [1.4.4]
 
