@@ -47,14 +47,14 @@ Droply brings media extraction, quality selection, download management, and file
 
 Select from available resolutions, including 4K/2160p, 2K/1440p, 1080p, 720p, 480p, 360p where supported. Choose the best available format or inspect available containers and estimated file sizes.
 
-Extract audio as MP3 at up to 320 kbps, Apple AAC in M4A, or WAV where supported.
+Extract audio as MP3 (320 kbps), Apple AAC in M4A, Opus, or uncompressed WAV, with optional metadata/cover-art and multi-language subtitle embedding.
 
 </td>
 <td width="50%" valign="top">
 
 ### 📚 Playlists & Albums
 
-Detect supported playlist and album URLs, inspect the available item count, and organize downloads into a dedicated folder named after the playlist.
+Detect supported playlist and album URLs, inspect item counts and dynamic size estimates, and organize downloads into a dedicated folder named after the playlist.
 
 Keep related media together instead of scattering individual files across your download directory.
 
@@ -63,45 +63,51 @@ Keep related media together instead of scattering individual files across your d
 <tr>
 <td width="50%" valign="top">
 
-### ⚡ Live Download Tracking
+### ⚡ Live Tracking & Pause/Resume
 
-Follow downloads with a live progress bar, speed in MB/s, downloaded file size, and a dynamically updated estimated time of arrival (ETA).
+Follow downloads with a live progress bar, speed in MB/s, downloaded bytes, and dynamic ETA. Pause and resume active downloads cleanly without restarting from scratch, backed by persistent queue recovery across restarts.
 
 A breathing local services indicator also displays real-time engine connectivity and status.
 
 </td>
 <td width="50%" valign="top">
 
-### 📥 Batch Queue
+### 📥 Batch Queue & Clipboard Detection
 
-Add multiple URLs on separate lines or separated by commas. Droply parses valid links, applies global presets, and displays queue counters with live progress feedback.
+Add multiple URLs on separate lines or separated by commas, or one-click analyze links detected from your clipboard when switching back to Droply.
 
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-
-### 🗂️ Local Library & History
-
-Review past downloads, play completed files, open their containing folders, or clear your download history.
-
-Filename sanitization preserves original media titles while removing reserved filesystem characters and helping prevent accidental file overwrites.
-
-</td>
-<td width="50%" valign="top">
-
-### ⚡ Instant Splash & Fast Boot
-
-Instant ~50ms visual feedback on launch with Droply's glowing droplet emblem splash window, paired with dynamic real-time engine startup progress tracking (*"Starting engine..."*) and background prewarming so you jump straight to the download interface.
+Droply parses valid links, applies global presets, and processes queues concurrently.
 
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
 
-### 🍪 Bot Challenge Bypass
+### 🗂️ Local Library & Disk Files
 
-Integrated authentication manager supports browser session extraction (Firefox, Brave, Vivaldi, Chrome, Edge) or importing Netscape `cookies.txt` to bypass YouTube *"Sign in to confirm you're not a bot"* challenges.
+Switch cleanly between **History** and live **Files on Disk**, filter by **All / Video / Audio**, preview thumbnails, play files, open containing folders, or safely delete files from disk.
+
+Filename sanitization preserves original media titles while stripping Windows-reserved names and invalid characters.
+
+</td>
+<td width="50%" valign="top">
+
+### ⚡ Hardened Runtime & Fast Boot
+
+Instant splash feedback on launch paired with real-time startup progress and **WinError 448** Windows path hardening.
+
+Includes automatic **Deno** JS runtime management, `yt-dlp-ejs` challenge solvers, and `curl_cffi` TLS impersonation out of the box.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+### 🍪 Bot Challenge & 1-Click Fixes
+
+Inline **Auth / Cookies** and **Engine Channel (`Stable` / `Nightly`)** selectors let you switch browser cookies or Netscape `cookies.txt` right from the downloader.
+
+Categorized error cards offer 1-click fixes for engine updates, FFmpeg setup, and cookie auth.
 
 </td>
 <td width="50%" valign="top">
@@ -121,9 +127,9 @@ Smart error detection identifies country-level ISP blocks and geo-restrictions, 
 ### More built in
 
 - **In-app updates:** Check for new Droply releases and view release notes directly inside the application.
-- **Engine maintenance:** Update the embedded yt-dlp core engine from within the application with a single click.
-- **Dynamic version synchronization:** Keeps the displayed application version synchronized with release tags.
-- **Flexible download settings:** Customize default download directory, quality presets, and concurrent-connection preferences.
+- **Engine channels & maintenance:** Switch between **Stable** and **Nightly** yt-dlp channels and update the core engine + Deno runtime inside the app.
+- **403 / Extractor Auto-Retry:** Automatically refreshes outdated yt-dlp extractors on HTTP 403 / signature errors and retries downloads seamlessly.
+- **Flexible download settings:** Customize default download directory, quality/audio presets, metadata/subtitle embedding, themes (**Neon Midnight**, **OLED Pure Black**, **Cyberpunk Cyan**), and concurrent download limits.
 - **Local-first execution:** No built-in telemetry, analytics, or external tracking.
 
 ---
@@ -173,7 +179,7 @@ Droply provides pre-compiled packages for Windows and Android. Development tools
 
 ### 🤖 Android — Experimental
 
-*An early mobile build for community testing and feedback. Android support is still being validated, particularly around storage locations, folder navigation, and batch queue behavior.*
+*A native Android edition rebuilt in Kotlin + Jetpack Compose with `youtubedl-android`, provided for testing and community feedback.*
 
 | Package | Supported Architectures | Direct Package | Releases |
 | :--- | :--- | :--- | :--- |
@@ -191,17 +197,17 @@ Droply provides pre-compiled packages for Windows and Android. Development tools
 | Requirement | Details |
 | :--- | :--- |
 | **Minimum operating system** | Android 7.0 Nougat, API 24+ |
-| **Architectures** | `arm64-v8a`, `armeabi-v7a`, `x86_64` |
-| **Interface dependency** | Android System WebView with native modern navigation |
-| **Media engine** | Embedded Python 3.11 with yt-dlp core |
-| **Current capabilities** | Adaptive resolutions (up to 4K / 1440p / 1080p where available) and standalone audio extraction |
-| **Storage location** | Public `Download/Droply` directory (accessible to Gallery and all media players) |
+| **Architectures** | `arm64-v8a`, `armeabi-v7a` |
+| **User interface** | Native Kotlin + Jetpack Compose (with Neon Midnight, OLED Pure Black, Cyberpunk Cyan themes) |
+| **Media engine** | `youtubedl-android` (`yt-dlp` + embedded FFmpeg NDK) |
+| **Current capabilities** | Adaptive resolutions (up to 4K / 1440p / 1080p), 4 audio codecs (`MP3`, `M4A`, `OPUS`, `WAV`), metadata/subtitles, and SAF `cookies.txt` auth |
+| **Storage location** | Public MediaStore collections: `Movies/Droply` (video) and `Music/Droply` (audio) |
 | **Preferences storage** | Persistent native Android `SharedPreferences` |
-| **Status** | Active development; fully functional local downloads |
+| **Status** | Experimental native rewrite (`ci` automated build) |
 
 > [!NOTE]
 > **Android Storage & Playback:**
-> Downloads are saved directly into your device's public `Download/Droply` folder. Tapping **Play / Open File** directly invokes your installed video or audio players (such as VLC, MX Player, or Google Photos), while **Open Containing Folder** navigates directly to your Droply download directory.
+> Downloads are published directly into Android's public MediaStore (`Movies/Droply` for videos and `Music/Droply` for audio) so they appear immediately in Gallery, Music, VLC, and Files apps. Tapping **Play / Open** inside the Downloads Center launches your installed media players cleanly.
 
 ---
 
@@ -237,10 +243,10 @@ Droply uses yt-dlp to extract supported media across 1,000+ sites. Actual compat
 1. **Copy a link:** Copy any media URL (YouTube, Instagram, TikTok, Reddit, X, Facebook, etc.).
 2. **Paste & Analyze:** Paste into the input field or click **Paste**, then click **Analyze** (or press Enter).
 3. **Select Quality:**
-   - **Video Mode:** Select *Best Available (Auto)*, *4K UHD (2160p)*, *2K QHD (1440p)*, *Full HD (1080p)*, or *HD (720p)*.
-   - **Audio Mode:** Choose *MP3 (320 kbps HQ)*, *M4A (Apple AAC)*, or *WAV (Lossless PCM)*.
-4. **Download:** Click **Download** to monitor real-time speed (MB/s), downloaded bytes, and dynamic ETA.
-5. **Access Media:** Click **Play File** to launch in your default media player, or **Open Containing Folder** to reveal the file in Windows Explorer.
+   - **Video Mode:** Select *Best Available (Auto)*, *4K UHD (2160p)*, *2K QHD (1440p)*, *Full HD (1080p)*, *HD (720p)*, or *SD (480p)*.
+   - **Audio Mode:** Choose *MP3 (320 kbps HQ)*, *M4A (Apple AAC)*, *OPUS (Web Audio)*, or *WAV (Lossless PCM)*.
+4. **Download & Resume:** Click **Download** to monitor real-time speed (MB/s), downloaded bytes, and dynamic ETA—and **Pause / Resume** anytime.
+5. **Access Media:** Click **Play / Open File**, **Open Containing Folder**, or switch to **Library & History → Files on Disk** to filter, open, or delete saved files.
 
 #### 2. Playlists, Albums & Series
 
@@ -259,26 +265,21 @@ Droply uses yt-dlp to extract supported media across 1,000+ sites. Actual compat
 
 #### 1. Quick Download & System Share Menu
 
-- **Option A (In-App):** Open Droply on Android, paste any link, and tap **Analyze**. Choose your quality tier and tap **Download**.
-- **Option B (System Share):** In YouTube, Instagram, Twitter/X, or TikTok, tap **Share** and select **Droply**. Droply opens, auto-analyzes the media, and lets you download with a single tap.
+- **Option A (In-App):** Open Droply on Android, paste any link (or batch links), and tap **Analyze**. Choose from 10 video/audio quality tiers and tap **Download to Device**.
+- **Option B (System Share):** In YouTube, Instagram, Twitter/X, or TikTok, tap **Share** and select **Droply**. Droply opens, auto-analyzes the media, and prepares your download immediately.
 
-#### 2. Dedicated Mobile Navigation
+#### 2. Downloads Center & Settings Sheets
 
-- Seamlessly switch between **Downloader**, **History**, and **Settings** using the modern Android bottom navigation bar.
+- Tap the **Downloads** icon in the top bar (or active bottom progress bar) to pause/resume active tasks, manage the **AUTO-FIFO Queue**, filter recent downloads by **All / Video / Audio**, and open saved files in your preferred player.
+- Tap the **Settings** gear icon to switch themes (**Neon Midnight**, **OLED Pure Black**, **Cyberpunk Cyan**), select **Stable / Nightly** engine channels, toggle metadata/subtitles, or import `cookies.txt`.
 
 #### 3. Media Player Launching & File Access
 
-- **Play / Open File:** Exclusively queries installed media players (VLC, MX Player, Google Photos, BSPlayer).
-- **Open Containing Folder:** Directly opens `Download/Droply` in your device's file manager.
+- **Play / Open:** Opens files saved to `Movies/Droply` and `Music/Droply` via MediaStore in your installed video or music players (VLC, MX Player, Google Photos, etc.).
 
-#### 4. Settings Persistence
+#### 4. Importing cookies.txt via SAF
 
-- All preferences (theme, default format, notifications) persist across reloads and tab switches via native Android `SharedPreferences`.
-
-#### 5. Bypassing YouTube Bot Verification
-
-- Droply on Android features **zero-configuration cookie auto-detection**.
-- If YouTube challenges requests with *"Sign in to confirm you're not a bot"*, simply place a `cookies.txt` file into your phone's `Download/` or `Download/Droply/` folder. Droply detects and applies it automatically. [See step-by-step instructions below →](#bot-bypass-android)
+- If a site challenges requests with bot verification or age gates, tap **Import cookies.txt** right in **Settings** (or on the error banner) to select your Netscape `cookies.txt` using Android's system file picker. [See step-by-step instructions below →](#bot-bypass-android)
 
 ---
 
@@ -307,19 +308,18 @@ YouTube occasionally challenges anonymous requests from downloaders with anti-bo
 
 <a id="bot-bypass-android"></a>
 
-### 🤖 Android Setup (Zero-Config cookies.txt Auto-Detection)
+### 🤖 Android Setup (SAF `cookies.txt` Import)
 
-On Android, Droply automatically detects and authenticates using standard Netscape `cookies.txt` files placed on your device:
+On Android, Droply supports standard Netscape `cookies.txt` files via Android's Storage Access Framework (SAF):
 
 1. **Export cookies:**
-   - **From Desktop:** In Chrome, Edge, or Firefox, install the extension **Get cookies.txt LOCALLY**, log into YouTube, and export your cookies as `cookies.txt`.
-   - **From Mobile:** Use a mobile browser that supports extensions (such as **Kiwi Browser** or **Firefox for Android**), install **Get cookies.txt LOCALLY**, log into YouTube, and export `cookies.txt`.
-2. **Place in Download Folder:**
-   Move or save the exported `cookies.txt` into either of these locations on your device:
-   - `/storage/emulated/0/Download/Droply/cookies.txt` *(Recommended)*
-   - `/storage/emulated/0/Download/cookies.txt`
-3. **Automatic Detection (Zero Configuration):**
-   Launch Droply. The embedded download engine automatically locates and reads the `cookies.txt` file, seamlessly bypassing bot-verification challenges, age gates, and member-only restrictions without any manual configuration!
+   - **From Desktop:** In Chrome, Edge, or Firefox, install the extension **Get cookies.txt LOCALLY**, log into YouTube, export `cookies.txt`, and transfer it to your phone.
+   - **From Mobile:** Use a mobile browser supporting extensions (such as **Firefox for Android** or **Kiwi Browser**), export `cookies.txt` to your device.
+2. **Import in Droply:**
+   - Open **Settings** (gear icon) in Droply on Android (or tap **Import cookies.txt** on an auth error card).
+   - Tap **Import cookies.txt** and pick your exported `.txt` file.
+3. **Private Storage:**
+   Droply validates the Netscape format and copies it into private app storage (`filesDir/droply_cookies.txt`), passing it to `yt-dlp` automatically until you tap **Clear**.
 
 ---
 
@@ -344,11 +344,11 @@ Droply combines a local interface with its media extraction engine and supportin
 
 | Component | Role |
 | :--- | :--- |
-| **yt-dlp** | Media metadata extraction, format discovery, and downloading |
-| **FFmpeg** | Video/audio stream merging and audio conversion on Windows |
-| **Embedded Python 3.11** | Part of the experimental Android media engine |
-| **Microsoft Edge WebView2** | Windows interface dependency, with browser fallback when unavailable |
-| **Android System WebView** | Android interface dependency |
+| **yt-dlp + yt-dlp-ejs + Deno** | Media extraction, JS challenge solving, and resumable downloading |
+| **curl_cffi** | Browser TLS fingerprint impersonation on Windows |
+| **FFmpeg** | Stream merging, audio transcoding, metadata & subtitle embedding (Windows & Android NDK) |
+| **Microsoft Edge WebView2 + FastAPI** | Windows desktop interface and localhost API/SSE backend |
+| **Kotlin + Jetpack Compose (`youtubedl-android`)** | Native Android UI, foreground download service, and MediaStore integration |
 
 ---
 
@@ -358,11 +358,10 @@ Droply is an open-source utility designed for personal archival, educational, an
 
 ### 🛡️ Security & Privacy Architecture
 
-- **Localhost-Only Binding:** Backend server strictly binds to `127.0.0.1`, ignoring external network interfaces.
-- **Dynamic Authentication Token:** All `/api/*` and WebSocket endpoints require a cryptographic `X-Auth-Token` generated at startup to prevent unauthorized local script or browser tab access.
-- **Cross-Site Attack Protection:** Requests with external `Origin` headers or `Sec-Fetch-Site: cross-site` are blocked with `403 Forbidden`.
-- **Command Injection Prevention:** File launch and directory inspection calls use `os.startfile()` and token-safe `explorer.exe` process arguments without shell expansion (`shell=False`).
-- **Path Traversal Guards:** Strict containment checks ensure all disk operations and file retrieval requests are confined within user-authorized directories.
+- **Localhost-Only & Host Validation:** Backend server strictly binds to `127.0.0.1`, validates `Host` headers against localhost, and disables `/docs` and `/openapi.json` in production.
+- **Dynamic Authentication Token:** All `/api/*` and SSE (`/api/events/stream`) endpoints require a cryptographic `X-Auth-Token` generated at startup.
+- **Cross-Site Attack Protection & Input Validation:** Requests with external `Origin` headers or `Sec-Fetch-Site: cross-site` are rejected with `403`, and uploaded `cookies.txt` files are validated for Netscape format.
+- **Command Injection & Traversal Prevention:** File launch and reveal calls use `os.startfile()` and `shell=False` `explorer.exe` arguments alongside strict `is_safe_subpath()` checks on library reads/deletes.
 - **Input Bounding:** Hard limits on URL lengths (2048 chars), directory paths (1000 chars), and playlist items (500 items ceiling) protect system memory against denial-of-service abuse.
 - **Zero Telemetry:** No third-party analytics, ads, or external cloud telemetry requests.
 
