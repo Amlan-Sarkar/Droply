@@ -56,6 +56,13 @@
                 android:resource="@xml/provider_paths" />
         </provider>
 
+        <!-- Crash fallback diagnostic screen -->
+        <activity
+            android:name=".CrashReportActivity"
+            android:exported="false"
+            android:process=":crash"
+            android:theme="@style/Theme.Droply" />
+
         <!-- Persistent Background Download Foreground Service -->
         <service
             android:name=".service.DownloadForegroundService"

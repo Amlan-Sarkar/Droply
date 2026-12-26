@@ -25,8 +25,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class MainViewModel(
-    private val repository: MediaRepository = DefaultMediaRepository()
+    private val repository: MediaRepository
 ) : ViewModel() {
+
+    constructor() : this(DefaultMediaRepository())
 
     private val _uiState = MutableStateFlow(MainUiState())
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()

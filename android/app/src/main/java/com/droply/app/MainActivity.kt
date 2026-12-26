@@ -29,12 +29,6 @@ class MainActivity : ComponentActivity() {
 
         handleIncomingIntent(intent)
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                requestNotificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
-
         setContent {
             val settings by DroplyPreferences.settings.collectAsState()
             DroplyAppTheme(themeMode = settings.themeMode) {
@@ -44,6 +38,15 @@ class MainActivity : ComponentActivity() {
                         sharedUrlState.value = null
                     }
                 )
+            }
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            try {
+                if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    requestNotificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            } catch (_: Exception) {
             }
         }
     }

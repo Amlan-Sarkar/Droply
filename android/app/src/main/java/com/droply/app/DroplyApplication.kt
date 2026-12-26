@@ -23,10 +23,33 @@ class DroplyApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        installCrashHandler()
         DroplyPreferences.init(this)
         DownloadTracker.init(this)
         initDownloadEngines()
         createNotificationChannel()
+    }
+
+    private fun installCrashHandler() {
+        val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            try {
+                val trace = Log.getStackTraceString(throwable)
+                Log.e(TAG, "Uncaught exception on ${thread.name}: $trace")
+                val intent = android.content.Intent(this, CrashReportActivity::class.java).apply {
+                    addFlags(
+                        android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
+                            android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK
+                    )
+                    putExtra(CrashReportActivity.EXTRA_TRACE, "${throwable::class.java.name}: ${throwable.message}\n\n$trace")
+                }
+                startActivity(intent)
+                android.os.Process.killProcess(android.os.Process.myPid())
+                kotlin.system.exitProcess(10)
+            } catch (_: Throwable) {
+                defaultHandler?.uncaughtException(thread, throwable)
+            }
+        }
     }
 
     private fun initDownloadEngines() {
@@ -36,7 +59,7 @@ class DroplyApplication : Application() {
                 android.system.Os.setenv("TMPDIR", tmpDir.absolutePath, true)
                 android.system.Os.setenv("TEMP", tmpDir.absolutePath, true)
                 android.system.Os.setenv("TMP", tmpDir.absolutePath, true)
-            } catch (envErr: Exception) {
+            } catch (envErr: Throwable) {
                 Log.w(TAG, "Failed setting TMPDIR env: ${envErr.message}")
             }
 
@@ -58,11 +81,11 @@ class DroplyApplication : Application() {
                         prefs.edit().putLong("last_ytdlp_check_ms", now).apply()
                         Log.i(TAG, "yt-dlp core background update status: $status")
                     }
-                } catch (updateErr: Exception) {
+                } catch (updateErr: Throwable) {
                     Log.w(TAG, "yt-dlp background update check: ${updateErr.message}")
                 }
             }
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             initError = e.message ?: e.toString()
             Log.e(TAG, "Failed to initialize embedded download engine: ${e.message}", e)
         }
