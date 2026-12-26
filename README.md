@@ -200,14 +200,14 @@ Droply provides pre-compiled packages for Windows and Android. Development tools
 | **Architectures** | `arm64-v8a`, `armeabi-v7a` |
 | **User interface** | Native Kotlin + Jetpack Compose (with Neon Midnight, OLED Pure Black, Cyberpunk Cyan themes) |
 | **Media engine** | `youtubedl-android` (`yt-dlp` + embedded FFmpeg NDK) |
-| **Current capabilities** | Adaptive resolutions (up to 4K / 1440p / 1080p), 4 audio codecs (`MP3`, `M4A`, `OPUS`, `WAV`), metadata/subtitles, and SAF `cookies.txt` auth |
-| **Storage location** | Public MediaStore collections: `Movies/Droply` (video) and `Music/Droply` (audio) |
+| **Current capabilities** | Adaptive resolutions (up to 4K / 1440p / 1080p), 4 audio codecs (`MP3`, `M4A`, `OPUS`, `WAV`), metadata/subtitles, selectable download location, and SAF `cookies.txt` auth |
+| **Storage location** | **Media Library** (`Movies/Droply` & `Music/Droply` default), **Downloads/Droply**, or any **Custom SAF folder** |
 | **Preferences storage** | Persistent native Android `SharedPreferences` |
 | **Status** | Experimental native rewrite (`ci` automated build) |
 
 > [!NOTE]
 > **Android Storage & Playback:**
-> Downloads are published directly into Android's public MediaStore (`Movies/Droply` for videos and `Music/Droply` for audio) so they appear immediately in Gallery, Music, VLC, and Files apps. Tapping **Play / Open** inside the Downloads Center launches your installed media players cleanly.
+> By default, downloads are published to Android's public MediaStore (`Movies/Droply` for videos and `Music/Droply` for audio) so they appear immediately in Gallery, Music, VLC, and Files apps—or switch **Download Location** in Settings to `Downloads/Droply` or any custom folder via Android's Storage Access Framework (`OpenDocumentTree`). Tapping **Play / Open** inside **Downloads** launches your installed media players cleanly.
 
 ---
 
@@ -268,14 +268,14 @@ Droply uses yt-dlp to extract supported media across 1,000+ sites. Actual compat
 - **Option A (In-App):** Open Droply on Android, paste any link (or batch links), and tap **Analyze**. Choose from 10 video/audio quality tiers and tap **Download to Device**.
 - **Option B (System Share):** In YouTube, Instagram, Twitter/X, or TikTok, tap **Share** and select **Droply**. Droply opens, auto-analyzes the media, and prepares your download immediately.
 
-#### 2. Downloads Center & Settings Sheets
+#### 2. Downloads & Settings Sheets
 
 - Tap the **Downloads** icon in the top bar (or active bottom progress bar) to pause/resume active tasks, manage the **AUTO-FIFO Queue**, filter recent downloads by **All / Video / Audio**, and open saved files in your preferred player.
-- Tap the **Settings** gear icon to switch themes (**Neon Midnight**, **OLED Pure Black**, **Cyberpunk Cyan**), select **Stable / Nightly** engine channels, toggle metadata/subtitles, or import `cookies.txt`.
+- Tap the **Settings** gear icon to switch themes (**Neon Midnight**, **OLED Pure Black**, **Cyberpunk Cyan**), select **Stable / Nightly** engine channels, choose your **Download Location** (**Media Library**, **Downloads**, or a **Custom** SAF folder), toggle metadata/subtitles, or import `cookies.txt`.
 
 #### 3. Media Player Launching & File Access
 
-- **Play / Open:** Opens files saved to `Movies/Droply` and `Music/Droply` via MediaStore in your installed video or music players (VLC, MX Player, Google Photos, etc.).
+- **Play / Open:** Opens saved files from `Movies/Droply`, `Music/Droply`, `Downloads/Droply`, or your chosen custom folder in installed video or music players (VLC, MX Player, Google Photos, etc.).
 
 #### 4. Importing cookies.txt via SAF
 
