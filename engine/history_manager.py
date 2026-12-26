@@ -7,7 +7,7 @@ import json
 import os
 import time
 from pathlib import Path
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any
 from .win_hardening import get_config_dir
 
 

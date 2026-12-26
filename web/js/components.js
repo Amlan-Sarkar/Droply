@@ -163,17 +163,6 @@ const Components = {
     return `${b.toFixed(1)} ${units[i]}`;
   },
 
-  formatSeconds(s) {
-    if (!s || s <= 0) return '00:00';
-    const sec = parseInt(s, 10);
-    const m = Math.floor(sec / 60);
-    const remS = sec % 60;
-    const h = Math.floor(m / 60);
-    const remM = m % 60;
-    const pad = (n) => String(n).padStart(2, '0');
-    return h > 0 ? `${pad(h)}:${pad(remM)}:${pad(remS)}` : `${pad(remM)}:${pad(remS)}`;
-  },
-
   // Render Queue / Recent Download Card (Droply Modern Style)
   renderQueueItem(task) {
     const card = document.createElement('div');

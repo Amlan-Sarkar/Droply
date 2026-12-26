@@ -5,7 +5,7 @@ Manages registered providers and handles instant platform detection.
 
 import re
 from urllib.parse import urlparse
-from typing import List, Optional
+from typing import List
 from .base import BaseProvider
 from .direct_provider import DirectProvider
 from .ytdlp_provider import YtDlpProvider, PLATFORM_PATTERNS

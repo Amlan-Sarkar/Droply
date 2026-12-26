@@ -7,10 +7,9 @@ and disk space checks safely.
 import os
 import re
 import sys
-import shutil
 import subprocess
 from pathlib import Path
-from typing import Tuple, Optional, Union, Iterable
+from typing import Optional, Union, Iterable
 
 WINDOWS_RESERVED_NAMES = {
     "CON", "PRN", "AUX", "NUL",

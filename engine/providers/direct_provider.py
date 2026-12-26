@@ -4,7 +4,6 @@ Handles direct HTTP/HTTPS media URLs (mp4, webm, mp3, m4a, wav, mkv, flac, etc.)
 """
 
 import os
-import re
 import time
 import requests
 from urllib.parse import urlparse, unquote

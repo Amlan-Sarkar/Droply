@@ -56,10 +56,10 @@ def _get_ytdlp_version() -> str:
     return _cached_ytdlp_version
 
 from engine.providers.registry import registry
-from engine.providers.ytdlp_provider import humanize_error, clear_media_info_cache, YtDlpProvider
+from engine.providers.ytdlp_provider import clear_media_info_cache, YtDlpProvider
 from engine.settings_manager import settings_manager
 from engine.history_manager import history_manager
-from engine.queue_manager import queue_manager, DownloadTask
+from engine.queue_manager import queue_manager
 from engine.file_manager import (
     open_folder,
     open_in_folder,

@@ -23,7 +23,7 @@ const ThemeManager = {
   },
 
   setTheme(themeName) {
-    if (!themeName || themeName === 'nord') {
+    if (!themeName) {
       themeName = 'dark';
     }
     this.currentTheme = themeName;

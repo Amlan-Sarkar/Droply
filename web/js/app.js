@@ -64,7 +64,7 @@ class DroplyApp {
       });
     });
 
-    // Mobile bottom navigation tabs (Native Android & responsive view)
+    // Responsive bottom navigation tabs (narrow viewports)
     const mobileTabs = document.querySelectorAll('.mobile-nav-btn');
     mobileTabs.forEach(btn => {
       btn.addEventListener('click', () => {
@@ -239,14 +239,7 @@ class DroplyApp {
         }
       } catch (e) {}
 
-      // 2. Android native interface
-      if (!text && window.DroplyAndroid && window.DroplyAndroid.getClipboardText) {
-        try {
-          text = window.DroplyAndroid.getClipboardText();
-        } catch (e) {}
-      }
-
-      // 3. Web clipboard API fallback (if supported and permitted)
+      // 2. Web clipboard API fallback (if supported and permitted)
       if (!text && navigator.clipboard && navigator.clipboard.readText) {
         try {
           text = await navigator.clipboard.readText();
@@ -307,7 +300,7 @@ class DroplyApp {
       document.getElementById('video-formats-section').style.display = 'block';
       document.getElementById('audio-formats-section').style.display = 'none';
       const btnText = document.getElementById('btn-start-download-text');
-      if (btnText && (!window.DroplyAndroid || !window.DroplyAndroid.getClipboardText)) {
+      if (btnText) {
         btnText.textContent = 'Download';
       }
       if (this.currentMedia && this.currentMedia.formats && this.currentMedia.formats.length > 0) {
@@ -331,7 +324,7 @@ class DroplyApp {
       document.getElementById('video-formats-section').style.display = 'none';
       document.getElementById('audio-formats-section').style.display = 'block';
       const btnText = document.getElementById('btn-start-download-text');
-      if (btnText && (!window.DroplyAndroid || !window.DroplyAndroid.getClipboardText)) {
+      if (btnText) {
         btnText.textContent = 'Download';
       }
       if (this.currentMedia && this.currentMedia.audio_formats && this.currentMedia.audio_formats.length > 0) {
@@ -971,7 +964,6 @@ class DroplyApp {
   }
 
   setupClipboardWatcher() {
-    if (api.isNativeMobile()) return;
     const pill = document.getElementById('clipboard-detect-pill');
     const urlLabel = document.getElementById('clipboard-pill-url');
     const btnAnalyzePill = document.getElementById('btn-clipboard-analyze');

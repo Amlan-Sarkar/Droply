@@ -2083,7 +2083,7 @@ input:checked + .toggle-slider:before {
   }
 }
 
-/* Mobile Devices & Standalone App Shell (iOS / Android) */
+/* Responsive Narrow Viewports */
 @media (max-width: 768px) {
   :root {
     --safe-area-top: env(safe-area-inset-top, 0px);
@@ -4341,7 +4341,7 @@ input:checked + .toggle-slider:before {
   transition: color 0.2s ease;
 }
 
-/* ================= MOBILE BOTTOM NAVIGATION (Android Native & Mobile Web) ================= */
+/* ================= RESPONSIVE BOTTOM NAVIGATION (Narrow Viewports) ================= */
 .mobile-bottom-nav {
   display: none;
   position: fixed;

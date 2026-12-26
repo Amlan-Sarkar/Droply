@@ -4,7 +4,6 @@ Persists and manages user configurations in local config storage.
 """
 
 import json
-import os
 from pathlib import Path
 from typing import Dict, Any
 from .file_manager import get_default_download_dir
