@@ -7,6 +7,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -24,14 +25,16 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.droply.app.R
 import com.droply.app.data.models.TaskStatus
 import com.droply.app.engine.UpdateManager
 import com.droply.app.ui.components.*
@@ -81,24 +84,14 @@ fun MainScreen(
                 ),
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
+                        Image(
+                            painter = painterResource(id = R.drawable.droply_logo),
+                            contentDescription = "Droply",
+                            contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .size(34.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(colors.accentPrimary, colors.accentSecondary)
-                                    )
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Default.Download,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
+                        )
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
                             Text(
@@ -108,7 +101,7 @@ fun MainScreen(
                                 color = colors.textPrimary
                             )
                             Text(
-                                "Universal Media Downloader",
+                                "Local Media Downloader",
                                 fontSize = 11.sp,
                                 color = colors.textSecondary
                             )
@@ -151,7 +144,7 @@ fun MainScreen(
                         IconButton(onClick = { viewModel.setDownloadsSheetVisible(true) }) {
                             Icon(
                                 Icons.Default.Download,
-                                contentDescription = "Downloads Center",
+                                contentDescription = "Downloads",
                                 tint = if (hasPendingDownloads) colors.accentPrimary else colors.textPrimary
                             )
                         }

@@ -65,7 +65,7 @@ fun DownloadsSheet(
                     Icon(Icons.Default.Download, contentDescription = null, tint = colors.accentPrimary)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        "Downloads Center",
+                        "Downloads",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = colors.textPrimary
