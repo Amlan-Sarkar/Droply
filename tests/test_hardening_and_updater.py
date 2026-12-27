@@ -226,8 +226,6 @@ class TestMilestoneAHardeningAndEngine(unittest.TestCase):
             "btn-lib-view-history",
             "btn-lib-view-files",
             "setting-embed-metadata",
-            "setting-download-subtitles",
-            "setting-subtitle-langs",
             "setting-engine-channel",
             "diag-deno",
         ):
@@ -242,8 +240,6 @@ class TestMilestoneAHardeningAndEngine(unittest.TestCase):
                 json={
                     "settings": {
                         "embed_metadata": False,
-                        "download_subtitles": True,
-                        "subtitle_langs": "en,es",
                         "engine_channel": "nightly",
                     }
                 },
@@ -251,8 +247,6 @@ class TestMilestoneAHardeningAndEngine(unittest.TestCase):
             self.assertEqual(upd.status_code, 200)
             saved = upd.json()
             self.assertFalse(saved["embed_metadata"])
-            self.assertTrue(saved["download_subtitles"])
-            self.assertEqual(saved["subtitle_langs"], "en,es")
             self.assertEqual(saved["engine_channel"], "nightly")
         finally:
             client.post(
@@ -260,8 +254,6 @@ class TestMilestoneAHardeningAndEngine(unittest.TestCase):
                 json={
                     "settings": {
                         "embed_metadata": orig.get("embed_metadata", True),
-                        "download_subtitles": orig.get("download_subtitles", False),
-                        "subtitle_langs": orig.get("subtitle_langs", "en"),
                         "engine_channel": orig.get("engine_channel", "stable"),
                     }
                 },
@@ -281,17 +273,12 @@ class TestMilestoneAHardeningAndEngine(unittest.TestCase):
             "setting-filename-template",
             "setting-sponsorblock",
             "setting-minimize-to-tray",
-            "setting-subtitle-chips",
-            "setting-subtitle-custom",
             "settings-autosave-status",
             "chk-lib-select-all",
             "btn-lib-bulk-delete",
         ):
             self.assertIn(f'id="{element_id}"', resp.text)
-
-        provider_src = (Path(__file__).resolve().parent.parent / "engine" / "providers" / "ytdlp_provider.py").read_text(encoding="utf-8")
-        self.assertIn("writeautomaticsub", provider_src)
-        self.assertIn("FFmpegEmbedSubtitle", provider_src)
+        self.assertNotIn("setting-download-subtitles", resp.text)
 
         dl_dir = Path(self.temp_dir) / "bulk_dl"
         dl_dir.mkdir(parents=True, exist_ok=True)
@@ -337,7 +324,6 @@ class TestMilestoneAHardeningAndEngine(unittest.TestCase):
                         "filename_template": "{uploader} - {title}",
                         "sponsorblock_remove": True,
                         "minimize_to_tray": True,
-                        "subtitle_langs": "en,hi,ja",
                     }
                 },
             )
@@ -346,7 +332,6 @@ class TestMilestoneAHardeningAndEngine(unittest.TestCase):
             self.assertEqual(saved["filename_template"], "{uploader} - {title}")
             self.assertTrue(saved["sponsorblock_remove"])
             self.assertTrue(saved["minimize_to_tray"])
-            self.assertEqual(saved["subtitle_langs"], "en,hi,ja")
         finally:
             client.post(
                 "/api/settings",
@@ -356,7 +341,6 @@ class TestMilestoneAHardeningAndEngine(unittest.TestCase):
                         "filename_template": orig.get("filename_template", "{title}"),
                         "sponsorblock_remove": orig.get("sponsorblock_remove", False),
                         "minimize_to_tray": orig.get("minimize_to_tray", False),
-                        "subtitle_langs": orig.get("subtitle_langs", "en"),
                     }
                 },
             )

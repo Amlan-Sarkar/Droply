@@ -393,8 +393,6 @@ fun MainScreen(
             },
             onEmbedMetadataToggle = { viewModel.setEmbedMetadata(context, it) },
             onSponsorblockToggle = { viewModel.setSponsorblockRemove(context, it) },
-            onDownloadSubtitlesToggle = { viewModel.setDownloadSubtitles(context, it) },
-            onSubtitleLangsChange = { viewModel.setSubtitleLangs(context, it) },
             onPickCookiesFile = {
                 cookiesPickerLauncher.launch(arrayOf("text/plain", "text/*", "*/*"))
             },

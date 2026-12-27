@@ -998,8 +998,6 @@ class YtDlpProvider(BaseProvider):
         chosen_stem: Optional[str] = None,
         on_stem_assigned: Optional[Callable[[str], None]] = None,
         embed_metadata: Optional[bool] = None,
-        download_subtitles: Optional[bool] = None,
-        subtitle_langs: Optional[str] = None,
         sponsorblock_remove: Optional[bool] = None,
     ) -> Dict[str, Any]:
         os.makedirs(output_dir, exist_ok=True)
@@ -1010,16 +1008,10 @@ class YtDlpProvider(BaseProvider):
             from ..settings_manager import settings_manager
             if embed_metadata is None:
                 embed_metadata = bool(settings_manager.get("embed_metadata", True))
-            if download_subtitles is None:
-                download_subtitles = bool(settings_manager.get("download_subtitles", False))
-            if subtitle_langs is None:
-                subtitle_langs = str(settings_manager.get("subtitle_langs", "en") or "en")
             if sponsorblock_remove is None:
                 sponsorblock_remove = bool(settings_manager.get("sponsorblock_remove", False))
         except Exception:
             embed_metadata = True if embed_metadata is None else embed_metadata
-            download_subtitles = False if download_subtitles is None else download_subtitles
-            subtitle_langs = subtitle_langs or "en"
             sponsorblock_remove = False if sponsorblock_remove is None else sponsorblock_remove
 
         def ytdl_hook(d):
@@ -1188,17 +1180,6 @@ class YtDlpProvider(BaseProvider):
 
             if embed_metadata and has_ffmpeg:
                 postprocessors.append({'key': 'FFmpegMetadata', 'add_metadata': True})
-
-            if download_subtitles and not is_audio:
-                opts['writesubtitles'] = True
-                opts['writeautomaticsub'] = True
-                opts['subtitleslangs'] = [s.strip() for s in subtitle_langs.split(',') if s.strip()] or ['en']
-                opts['subtitlesformat'] = 'srt/best'
-                if has_ffmpeg:
-                    postprocessors.append({
-                        'key': 'FFmpegEmbedSubtitle',
-                        'already_have_subtitle': False,
-                    })
 
             if postprocessors:
                 opts['postprocessors'] = postprocessors

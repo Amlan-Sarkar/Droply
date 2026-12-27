@@ -36,8 +36,6 @@ data class DroplySettings(
     val engineChannel: String = "stable", // "stable" or "nightly"
     val embedMetadata: Boolean = true,
     val sponsorblockRemove: Boolean = false,
-    val downloadSubtitles: Boolean = false,
-    val subtitleLangs: String = "en",
     val cookiesReady: Boolean = false,
     val downloadLocationMode: DownloadLocationMode = DownloadLocationMode.MEDIA_LIBRARY,
     val customTreeUri: String? = null,
@@ -56,8 +54,6 @@ object DroplyPreferences {
     private const val KEY_ENGINE_CHANNEL = "engine_channel"
     private const val KEY_EMBED_METADATA = "embed_metadata"
     private const val KEY_SPONSORBLOCK_REMOVE = "sponsorblock_remove"
-    private const val KEY_DOWNLOAD_SUBTITLES = "download_subtitles"
-    private const val KEY_SUBTITLE_LANGS = "subtitle_langs"
     private const val KEY_LOCATION_MODE = "download_location_mode"
     private const val KEY_CUSTOM_TREE_URI = "custom_tree_uri"
     private const val KEY_CUSTOM_FOLDER_LABEL = "custom_folder_label"
@@ -98,8 +94,6 @@ object DroplyPreferences {
             } ?: "stable",
             embedMetadata = p.getBoolean(KEY_EMBED_METADATA, true),
             sponsorblockRemove = p.getBoolean(KEY_SPONSORBLOCK_REMOVE, false),
-            downloadSubtitles = p.getBoolean(KEY_DOWNLOAD_SUBTITLES, false),
-            subtitleLangs = p.getString(KEY_SUBTITLE_LANGS, "en")?.takeIf { it.isNotBlank() } ?: "en",
             cookiesReady = cookieFile.exists() && cookieFile.length() > 0L,
             downloadLocationMode = effectiveMode,
             customTreeUri = savedTreeUri,
@@ -125,17 +119,6 @@ object DroplyPreferences {
 
     fun setSponsorblockRemove(context: Context, enabled: Boolean) {
         ensurePrefs(context).edit().putBoolean(KEY_SPONSORBLOCK_REMOVE, enabled).apply()
-        reload(context)
-    }
-
-    fun setDownloadSubtitles(context: Context, enabled: Boolean) {
-        ensurePrefs(context).edit().putBoolean(KEY_DOWNLOAD_SUBTITLES, enabled).apply()
-        reload(context)
-    }
-
-    fun setSubtitleLangs(context: Context, langs: String) {
-        val sanitized = langs.trim().ifBlank { "en" }.take(64)
-        ensurePrefs(context).edit().putString(KEY_SUBTITLE_LANGS, sanitized).apply()
         reload(context)
     }
 

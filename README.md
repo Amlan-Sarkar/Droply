@@ -47,7 +47,7 @@ Droply brings media extraction, quality selection, download management, and file
 
 Select from available resolutions, including 4K/2160p, 2K/1440p, 1080p, 720p, 480p, 360p where supported. Choose the best available format or inspect available containers and estimated file sizes.
 
-Extract audio as MP3 (320 kbps), Apple AAC in M4A, Opus, or uncompressed WAV, with optional metadata/cover-art and multi-language subtitle embedding.
+Extract audio as MP3 (320 kbps), Apple AAC in M4A, Opus, or uncompressed WAV, with optional metadata and cover-art embedding.
 
 </td>
 <td width="50%" valign="top">
@@ -130,7 +130,7 @@ Smart error detection identifies country-level ISP blocks and geo-restrictions, 
 - **Engine channels & maintenance:** Switch between **Stable** and **Nightly** yt-dlp channels and update the core engine + Deno runtime inside the app.
 - **403 / Extractor Auto-Retry:** Automatically refreshes outdated yt-dlp extractors on HTTP 403 / signature errors and retries downloads seamlessly.
 - **Close to System Tray:** Optionally hide Droply to the Windows notification area so queued playlists keep downloading in the background.
-- **SponsorBlock & Subtitles:** Optional YouTube sponsor-segment removal (`--sponsorblock-remove`) and multi-select subtitle language pills (`en`, `hi`, `es`, `fr`, `de`, `ja`, `ko`, plus custom ISO codes).
+- **SponsorBlock:** Optional YouTube sponsor-segment removal (`--sponsorblock-remove`) to skip sponsor reads and self-promos cleanly.
 - **Flexible download settings:** Customize default download directory, filename presets, quality/audio presets, metadata embedding, themes (**Neon Midnight**, **OLED Pure Black**, **Cyberpunk Cyan**), and concurrent download limits.
 - **SHA-256 release verification:** Every GitHub Release publishes `SHA256SUMS.txt` alongside Windows and Android packages so downloads can be verified cleanly.
 - **Local-first execution:** No built-in telemetry, analytics, or external tracking.
@@ -203,7 +203,7 @@ Droply provides pre-compiled packages for Windows and Android. Development tools
 | **Architectures** | `arm64-v8a`, `armeabi-v7a` |
 | **User interface** | Native Kotlin + Jetpack Compose (with Neon Midnight, OLED Pure Black, Cyberpunk Cyan themes) |
 | **Media engine** | `youtubedl-android` (`yt-dlp` + embedded FFmpeg NDK) |
-| **Current capabilities** | Adaptive resolutions (up to 4K / 1440p / 1080p), 4 audio codecs (`MP3`, `M4A`, `OPUS`, `WAV`), metadata tags, multi-language subtitles, SponsorBlock toggle, downloads-sheet thumbnails, selectable download location, and SAF `cookies.txt` auth |
+| **Current capabilities** | Adaptive resolutions (up to 4K / 1440p / 1080p), 4 audio codecs (`MP3`, `M4A`, `OPUS`, `WAV`), metadata tags, SponsorBlock toggle, downloads-sheet thumbnails, selectable download location, and SAF `cookies.txt` auth |
 | **Storage location** | **Media Library** (`Movies/Droply` & `Music/Droply` default), **Downloads/Droply**, or any **Custom SAF folder** |
 | **Preferences storage** | Persistent native Android `SharedPreferences` |
 | **Status** | Experimental native rewrite (`ci` automated build) |
@@ -274,7 +274,7 @@ Droply uses yt-dlp to extract supported media across 1,000+ sites. Actual compat
 #### 2. Downloads & Settings Sheets
 
 - Tap the **Downloads** icon in the top bar (or active bottom progress bar) to pause/resume active tasks, manage the **AUTO-FIFO Queue**, filter recent downloads by **All / Video / Audio**, and open saved files in your preferred player.
-- Tap the **Settings** gear icon to switch themes (**Neon Midnight**, **OLED Pure Black**, **Cyberpunk Cyan**), select **Stable / Nightly** engine channels, choose your **Download Location** (**Media Library**, **Downloads**, or a **Custom** SAF folder), toggle metadata, **SponsorBlock**, and **multi-language subtitles**, or import `cookies.txt`.
+- Tap the **Settings** gear icon to switch themes (**Neon Midnight**, **OLED Pure Black**, **Cyberpunk Cyan**), select **Stable / Nightly** engine channels, choose your **Download Location** (**Media Library**, **Downloads**, or a **Custom** SAF folder), toggle metadata & **SponsorBlock**, or import `cookies.txt`.
 
 #### 3. Media Player Launching & File Access
 
@@ -349,7 +349,7 @@ Droply combines a local interface with its media extraction engine and supportin
 | :--- | :--- |
 | **yt-dlp + yt-dlp-ejs + Deno** | Media extraction, JS challenge solving, and resumable downloading |
 | **curl_cffi** | Browser TLS fingerprint impersonation on Windows |
-| **FFmpeg** | Stream merging, audio transcoding, metadata & subtitle embedding (Windows & Android NDK) |
+| **FFmpeg** | Stream merging, audio transcoding, metadata & cover-art embedding (Windows & Android NDK) |
 | **Microsoft Edge WebView2 + FastAPI** | Windows desktop interface and localhost API/SSE backend |
 | **Kotlin + Jetpack Compose (`youtubedl-android`)** | Native Android UI, foreground download service, MediaStore & SAF storage integration |
 

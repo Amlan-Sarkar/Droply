@@ -189,8 +189,6 @@ class MainViewModel(
     fun setEngineChannel(context: Context, channel: String) = DroplyPreferences.setEngineChannel(context, channel)
     fun setEmbedMetadata(context: Context, enabled: Boolean) = DroplyPreferences.setEmbedMetadata(context, enabled)
     fun setSponsorblockRemove(context: Context, enabled: Boolean) = DroplyPreferences.setSponsorblockRemove(context, enabled)
-    fun setDownloadSubtitles(context: Context, enabled: Boolean) = DroplyPreferences.setDownloadSubtitles(context, enabled)
-    fun setSubtitleLangs(context: Context, langs: String) = DroplyPreferences.setSubtitleLangs(context, langs)
     fun setDownloadLocationMode(context: Context, mode: DownloadLocationMode) =
         DroplyPreferences.setDownloadLocationMode(context, mode)
 

@@ -36,8 +36,6 @@ class SettingsManager:
             "cookie_browser": "none",
             "engine_channel": "stable",
             "embed_metadata": True,
-            "download_subtitles": False,
-            "subtitle_langs": "en",
             "sponsorblock_remove": False,
             "minimize_to_tray": False,
         }

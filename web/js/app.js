@@ -1610,12 +1610,6 @@ class DroplyApp {
       });
     }
 
-    const dlSubtitlesToggle = document.getElementById('setting-download-subtitles');
-    const subPanel = document.getElementById('setting-subtitle-panel');
-    const subChipsWrap = document.getElementById('setting-subtitle-chips');
-    const subCustomInput = document.getElementById('setting-subtitle-custom');
-    const subHiddenInput = document.getElementById('setting-subtitle-langs');
-
     const statusEl = document.getElementById('settings-autosave-status');
     const setAutosaveStatus = (text, state = 'saved') => {
       if (!statusEl) return;
@@ -1637,75 +1631,6 @@ class DroplyApp {
         Components.showToast(`Failed to save setting: ${e.message}`, 'error');
       }
     };
-
-    const syncSubtitleHiddenValue = () => {
-      if (!subHiddenInput) return;
-      const selected = [];
-      if (subChipsWrap) {
-        subChipsWrap.querySelectorAll('.sub-lang-chip.active').forEach(btn => {
-          const code = btn.getAttribute('data-lang');
-          if (code) selected.push(code);
-        });
-      }
-      const extra = (subCustomInput ? subCustomInput.value : '')
-        .split(',')
-        .map(s => s.trim())
-        .filter(Boolean);
-      const merged = Array.from(new Set([...selected, ...extra]));
-      const joined = merged.length > 0 ? merged.join(',') : 'en';
-      subHiddenInput.value = joined;
-      return joined;
-    };
-
-    if (subChipsWrap) {
-      subChipsWrap.addEventListener('click', (e) => {
-        const chip = e.target.closest('.sub-lang-chip');
-        if (!chip) return;
-        const lang = chip.getAttribute('data-lang');
-        if (lang === 'all') {
-          const nextActive = !chip.classList.contains('active');
-          subChipsWrap.querySelectorAll('.sub-lang-chip').forEach(c => c.classList.remove('active'));
-          if (nextActive) chip.classList.add('active');
-        } else {
-          subChipsWrap.querySelector('.sub-lang-chip[data-lang="all"]')?.classList.remove('active');
-          chip.classList.toggle('active');
-        }
-        const langs = syncSubtitleHiddenValue();
-        autoSave({ subtitle_langs: langs });
-      });
-    }
-
-    let subCustomTimer = null;
-    if (subCustomInput) {
-      subCustomInput.addEventListener('input', () => {
-        const langs = syncSubtitleHiddenValue();
-        if (subCustomTimer) clearTimeout(subCustomTimer);
-        subCustomTimer = setTimeout(() => {
-          autoSave({ subtitle_langs: langs });
-        }, 450);
-      });
-      subCustomInput.addEventListener('blur', () => {
-        if (subCustomTimer) {
-          clearTimeout(subCustomTimer);
-          subCustomTimer = null;
-        }
-        const langs = syncSubtitleHiddenValue();
-        if (langs !== (this.settings.subtitle_langs || 'en')) {
-          autoSave({ subtitle_langs: langs });
-        }
-      });
-    }
-
-    if (dlSubtitlesToggle) {
-      dlSubtitlesToggle.addEventListener('change', () => {
-        if (subPanel) subPanel.classList.toggle('disabled', !dlSubtitlesToggle.checked);
-        const langs = syncSubtitleHiddenValue();
-        autoSave({
-          download_subtitles: dlSubtitlesToggle.checked,
-          subtitle_langs: langs || this.settings.subtitle_langs || 'en',
-        });
-      });
-    }
 
     const autoSaveBindings = [
       ['setting-video-quality', 'default_video_quality', el => el.value, false],
@@ -1774,34 +1699,6 @@ class DroplyApp {
 
       const sponsorBlock = document.getElementById('setting-sponsorblock');
       if (sponsorBlock) sponsorBlock.checked = Boolean(this.settings.sponsorblock_remove);
-
-      const dlSubtitles = document.getElementById('setting-download-subtitles');
-      if (dlSubtitles) dlSubtitles.checked = Boolean(this.settings.download_subtitles);
-
-      const subLangs = document.getElementById('setting-subtitle-langs');
-      const subPanel = document.getElementById('setting-subtitle-panel');
-      const subChipsWrap = document.getElementById('setting-subtitle-chips');
-      const subCustomInput = document.getElementById('setting-subtitle-custom');
-      const savedLangRaw = String(this.settings.subtitle_langs || 'en');
-      const savedCodes = savedLangRaw.split(',').map(s => s.trim()).filter(Boolean);
-      const presetCodes = new Set();
-      if (subChipsWrap) {
-        subChipsWrap.querySelectorAll('.sub-lang-chip').forEach(chip => {
-          const code = chip.getAttribute('data-lang');
-          if (code) presetCodes.add(code);
-          chip.classList.toggle('active', Boolean(code && savedCodes.includes(code)));
-        });
-      }
-      if (subCustomInput) {
-        const extra = savedCodes.filter(c => !presetCodes.has(c));
-        subCustomInput.value = extra.join(', ');
-      }
-      if (subLangs) {
-        subLangs.value = savedCodes.length > 0 ? savedCodes.join(',') : 'en';
-      }
-      if (subPanel && dlSubtitles) {
-        subPanel.classList.toggle('disabled', !dlSubtitles.checked);
-      }
 
       const engineChan = document.getElementById('setting-engine-channel');
       if (engineChan) engineChan.value = this.settings.engine_channel || 'stable';

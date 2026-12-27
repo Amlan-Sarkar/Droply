@@ -386,13 +386,6 @@ object YoutubeDLEngine {
                     req.addOption("--sponsorblock-remove", "sponsor,selfpromo")
                 }
 
-                if (userSettings.downloadSubtitles && !qualityId.startsWith("audio_")) {
-                    req.addOption("--write-subs")
-                    req.addOption("--write-auto-subs")
-                    req.addOption("--embed-subs")
-                    req.addOption("--sub-langs", userSettings.subtitleLangs.ifBlank { "en" })
-                }
-
                 if (isPl) {
                     req.addOption("--yes-playlist")
                     req.addOption("-i")

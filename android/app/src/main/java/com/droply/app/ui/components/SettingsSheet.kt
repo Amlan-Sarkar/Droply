@@ -1,7 +1,6 @@
 package com.droply.app.ui.components
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,8 +38,6 @@ fun SettingsSheet(
     onPickCustomFolder: () -> Unit,
     onEmbedMetadataToggle: (Boolean) -> Unit,
     onSponsorblockToggle: (Boolean) -> Unit,
-    onDownloadSubtitlesToggle: (Boolean) -> Unit,
-    onSubtitleLangsChange: (String) -> Unit,
     onPickCookiesFile: () -> Unit,
     onClearCookies: () -> Unit,
     onUpdateEngineCore: () -> Unit
@@ -247,111 +244,6 @@ fun SettingsSheet(
                     checked = settings.sponsorblockRemove,
                     onCheckedChange = onSponsorblockToggle
                 )
-            }
-
-            // Subtitles Toggle + Multi-Select Languages
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Embed Subtitles", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
-                        Text("Pick subtitle languages to embed into downloaded videos.", fontSize = 11.sp, color = colors.textSecondary)
-                    }
-                    Switch(
-                        checked = settings.downloadSubtitles,
-                        onCheckedChange = onDownloadSubtitlesToggle
-                    )
-                }
-
-                if (settings.downloadSubtitles) {
-                    val presets = listOf(
-                        "en" to "English",
-                        "en-US" to "English US",
-                        "hi" to "Hindi",
-                        "es" to "Spanish",
-                        "fr" to "French",
-                        "de" to "German",
-                        "ja" to "Japanese",
-                        "ko" to "Korean",
-                        "zh-Hans" to "Chinese",
-                        "pt" to "Portuguese",
-                        "ar" to "Arabic",
-                        "ru" to "Russian",
-                        "all" to "All"
-                    )
-                    val presetCodes = remember { presets.map { it.first }.toSet() }
-                    val selectedCodes = remember(settings.subtitleLangs) {
-                        settings.subtitleLangs.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
-                    }
-                    var customLangInput by remember(settings.subtitleLangs) {
-                        mutableStateOf(
-                            settings.subtitleLangs.split(',').map { it.trim() }
-                                .filter { it.isNotEmpty() && !presetCodes.contains(it) }
-                                .joinToString(", ")
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        presets.forEach { (code, label) ->
-                            val isSelected = selectedCodes.contains(code)
-                            FilterChip(
-                                selected = isSelected,
-                                onClick = {
-                                    val nextCodes = when {
-                                        code == "all" && isSelected -> setOf("en")
-                                        code == "all" -> setOf("all")
-                                        else -> {
-                                            val base = (selectedCodes - "all").toMutableSet()
-                                            if (isSelected) base.remove(code) else base.add(code)
-                                            base
-                                        }
-                                    }
-                                    val extras = customLangInput.split(',').map { it.trim() }.filter { it.isNotEmpty() }
-                                    val merged = (nextCodes + extras).distinct()
-                                    val resultStr = if (merged.isEmpty()) "en" else merged.joinToString(",")
-                                    onSubtitleLangsChange(resultStr)
-                                },
-                                label = { Text("$label ($code)", fontSize = 11.sp) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = colors.accentPrimary,
-                                    selectedLabelColor = Color.White,
-                                    containerColor = colors.surfaceCard,
-                                    labelColor = colors.textPrimary
-                                )
-                            )
-                        }
-                    }
-
-                    OutlinedTextField(
-                        value = customLangInput,
-                        onValueChange = { raw ->
-                            customLangInput = raw
-                            val keptPresets = selectedCodes.filter { presetCodes.contains(it) }
-                            val extras = raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }
-                            val merged = (keptPresets + extras).distinct()
-                            val resultStr = if (merged.isEmpty()) "en" else merged.joinToString(",")
-                            onSubtitleLangsChange(resultStr)
-                        },
-                        label = { Text("Extra ISO codes (optional, comma-separated)", fontSize = 11.sp) },
-                        singleLine = true,
-                        shape = RoundedCornerShape(10.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = colors.accentPrimary,
-                            unfocusedBorderColor = colors.borderSubtle,
-                            focusedTextColor = colors.textPrimary,
-                            unfocusedTextColor = colors.textPrimary
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
             }
 
             HorizontalDivider(color = colors.borderSubtle)
