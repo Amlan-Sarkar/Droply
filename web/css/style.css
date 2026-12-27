@@ -4707,6 +4707,34 @@ input:checked + .toggle-slider:before {
   color: var(--text-secondary);
 }
 
+.settings-autosave-footer {
+  justify-content: flex-start;
+  padding-top: 8px;
+}
+
+.settings-autosave-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--accent-light, #a5b4fc);
+  background: rgba(99, 102, 241, 0.08);
+  border: 1px solid rgba(99, 102, 241, 0.22);
+  padding: 6px 12px;
+  border-radius: 999px;
+}
+
+.settings-autosave-status.saving {
+  color: var(--text-muted);
+}
+
+.settings-autosave-status.error {
+  color: #f87171;
+  background: rgba(239, 68, 68, 0.1);
+  border-color: rgba(239, 68, 68, 0.25);
+}
+
 
 
 

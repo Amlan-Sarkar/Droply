@@ -1507,7 +1507,6 @@ class DroplyApp {
     const btnBrowse = document.getElementById('btn-settings-browse');
     const sliderConcurrent = document.getElementById('setting-concurrent');
     const badgeConcurrent = document.getElementById('concurrent-val-badge');
-    const btnSave = document.getElementById('btn-save-settings');
 
     if (sliderConcurrent && badgeConcurrent) {
       const updateConcurrentBadge = () => {
@@ -1617,6 +1616,28 @@ class DroplyApp {
     const subCustomInput = document.getElementById('setting-subtitle-custom');
     const subHiddenInput = document.getElementById('setting-subtitle-langs');
 
+    const statusEl = document.getElementById('settings-autosave-status');
+    const setAutosaveStatus = (text, state = 'saved') => {
+      if (!statusEl) return;
+      statusEl.textContent = text;
+      statusEl.classList.toggle('saving', state === 'saving');
+      statusEl.classList.toggle('error', state === 'error');
+    };
+
+    const autoSave = async (updates, { refreshStatus = false, toastMsg = null } = {}) => {
+      setAutosaveStatus('Saving...', 'saving');
+      try {
+        this.settings = await api.updateSettings(updates);
+        this.syncQuickSelectors();
+        setAutosaveStatus('✓ Saved automatically', 'saved');
+        if (refreshStatus) this.loadSystemStatus();
+        if (toastMsg) Components.showToast(toastMsg, 'success');
+      } catch (e) {
+        setAutosaveStatus(`⚠ Save failed: ${e.message}`, 'error');
+        Components.showToast(`Failed to save setting: ${e.message}`, 'error');
+      }
+    };
+
     const syncSubtitleHiddenValue = () => {
       if (!subHiddenInput) return;
       const selected = [];
@@ -1631,7 +1652,9 @@ class DroplyApp {
         .map(s => s.trim())
         .filter(Boolean);
       const merged = Array.from(new Set([...selected, ...extra]));
-      subHiddenInput.value = merged.length > 0 ? merged.join(',') : 'en';
+      const joined = merged.length > 0 ? merged.join(',') : 'en';
+      subHiddenInput.value = joined;
+      return joined;
     };
 
     if (subChipsWrap) {
@@ -1647,69 +1670,73 @@ class DroplyApp {
           subChipsWrap.querySelector('.sub-lang-chip[data-lang="all"]')?.classList.remove('active');
           chip.classList.toggle('active');
         }
-        syncSubtitleHiddenValue();
+        const langs = syncSubtitleHiddenValue();
+        autoSave({ subtitle_langs: langs });
       });
     }
+
+    let subCustomTimer = null;
     if (subCustomInput) {
-      subCustomInput.addEventListener('input', syncSubtitleHiddenValue);
-    }
-    if (dlSubtitlesToggle && subPanel) {
-      dlSubtitlesToggle.addEventListener('change', () => {
-        subPanel.classList.toggle('disabled', !dlSubtitlesToggle.checked);
+      subCustomInput.addEventListener('input', () => {
+        const langs = syncSubtitleHiddenValue();
+        if (subCustomTimer) clearTimeout(subCustomTimer);
+        subCustomTimer = setTimeout(() => {
+          autoSave({ subtitle_langs: langs });
+        }, 450);
       });
-    }
-
-    if (btnSave) {
-      btnSave.addEventListener('click', async () => {
-        syncSubtitleHiddenValue();
-        const dirInput = document.getElementById('setting-dir-input');
-        const vQual = document.getElementById('setting-video-quality');
-        const aCodec = document.getElementById('setting-audio-codec');
-        const fnTemplate = document.getElementById('setting-filename-template');
-        const notif = document.getElementById('setting-notifications');
-        const minToTray = document.getElementById('setting-minimize-to-tray');
-        const embedMeta = document.getElementById('setting-embed-metadata');
-        const sponsorBlock = document.getElementById('setting-sponsorblock');
-        const dlSubtitles = document.getElementById('setting-download-subtitles');
-        const subLangs = document.getElementById('setting-subtitle-langs');
-        const engineChan = document.getElementById('setting-engine-channel');
-        const cookieBrowser = document.getElementById('setting-cookie-browser');
-        const activeThemeChip = document.querySelector('.theme-chip.active');
-        const selectedTheme = (activeThemeChip ? activeThemeChip.getAttribute('data-theme') : null) || ThemeManager.currentTheme || 'dark';
-
-        const updates = {
-          download_dir: dirInput ? dirInput.value : (this.settings.download_dir || ''),
-          default_video_quality: vQual ? vQual.value : (this.settings.default_video_quality || 'best'),
-          default_audio_format: aCodec ? aCodec.value : (this.settings.default_audio_format || 'mp3'),
-          filename_template: fnTemplate ? fnTemplate.value : (this.settings.filename_template || '{title}'),
-          max_concurrent_downloads: sliderConcurrent ? parseInt(sliderConcurrent.value, 10) : (this.settings.max_concurrent_downloads || 3),
-          notifications: notif ? notif.checked : (this.settings.notifications !== false),
-          minimize_to_tray: minToTray ? minToTray.checked : Boolean(this.settings.minimize_to_tray),
-          embed_metadata: embedMeta ? embedMeta.checked : (this.settings.embed_metadata !== false),
-          sponsorblock_remove: sponsorBlock ? sponsorBlock.checked : Boolean(this.settings.sponsorblock_remove),
-          download_subtitles: dlSubtitles ? dlSubtitles.checked : Boolean(this.settings.download_subtitles),
-          subtitle_langs: subLangs && subLangs.value.trim() ? subLangs.value.trim() : (this.settings.subtitle_langs || 'en'),
-          engine_channel: engineChan ? engineChan.value : (this.settings.engine_channel || 'stable'),
-          cookie_browser: cookieBrowser ? cookieBrowser.value : (this.settings.cookie_browser || 'none'),
-          cookie_file: cookieInput ? cookieInput.value.trim() : (this.settings.cookie_file || ''),
-          theme: selectedTheme
-        };
-
-        try {
-          this.settings = await api.updateSettings(updates);
-          const saveDir = document.getElementById('selected-save-dir');
-          if (saveDir) saveDir.textContent = this.settings.download_dir || 'Downloads/Droply';
-          if (this.settings.theme) {
-            ThemeManager.setTheme(this.settings.theme);
-          }
-          this.syncQuickSelectors();
-          Components.showToast('Preferences saved successfully!', 'success');
-          this.loadSystemStatus();
-        } catch (e) {
-          Components.showToast(`Failed to save settings: ${e.message}`, 'error');
+      subCustomInput.addEventListener('blur', () => {
+        if (subCustomTimer) {
+          clearTimeout(subCustomTimer);
+          subCustomTimer = null;
+        }
+        const langs = syncSubtitleHiddenValue();
+        if (langs !== (this.settings.subtitle_langs || 'en')) {
+          autoSave({ subtitle_langs: langs });
         }
       });
     }
+
+    if (dlSubtitlesToggle) {
+      dlSubtitlesToggle.addEventListener('change', () => {
+        if (subPanel) subPanel.classList.toggle('disabled', !dlSubtitlesToggle.checked);
+        const langs = syncSubtitleHiddenValue();
+        autoSave({
+          download_subtitles: dlSubtitlesToggle.checked,
+          subtitle_langs: langs || this.settings.subtitle_langs || 'en',
+        });
+      });
+    }
+
+    const autoSaveBindings = [
+      ['setting-video-quality', 'default_video_quality', el => el.value, false],
+      ['setting-audio-codec', 'default_audio_format', el => el.value, false],
+      ['setting-filename-template', 'filename_template', el => el.value, false],
+      ['setting-concurrent', 'max_concurrent_downloads', el => parseInt(el.value, 10) || 3, false],
+      ['setting-notifications', 'notifications', el => el.checked, false],
+      ['setting-minimize-to-tray', 'minimize_to_tray', el => el.checked, false],
+      ['setting-embed-metadata', 'embed_metadata', el => el.checked, false],
+      ['setting-sponsorblock', 'sponsorblock_remove', el => el.checked, false],
+      ['setting-engine-channel', 'engine_channel', el => el.value, true],
+      ['setting-cookie-browser', 'cookie_browser', el => el.value, true],
+    ];
+
+    autoSaveBindings.forEach(([elemId, key, getter, refreshStatus]) => {
+      const el = document.getElementById(elemId);
+      if (!el) return;
+      el.addEventListener('change', () => {
+        autoSave({ [key]: getter(el) }, { refreshStatus });
+      });
+    });
+
+    document.querySelectorAll('.theme-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        const theme = chip.getAttribute('data-theme');
+        if (theme) {
+          this.settings.theme = theme;
+          setAutosaveStatus('✓ Saved automatically', 'saved');
+        }
+      });
+    });
   }
 
   async loadSettings() {

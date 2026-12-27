@@ -283,10 +283,15 @@ class TestMilestoneAHardeningAndEngine(unittest.TestCase):
             "setting-minimize-to-tray",
             "setting-subtitle-chips",
             "setting-subtitle-custom",
+            "settings-autosave-status",
             "chk-lib-select-all",
             "btn-lib-bulk-delete",
         ):
             self.assertIn(f'id="{element_id}"', resp.text)
+
+        provider_src = (Path(__file__).resolve().parent.parent / "engine" / "providers" / "ytdlp_provider.py").read_text(encoding="utf-8")
+        self.assertIn("writeautomaticsub", provider_src)
+        self.assertIn("FFmpegEmbedSubtitle", provider_src)
 
         dl_dir = Path(self.temp_dir) / "bulk_dl"
         dl_dir.mkdir(parents=True, exist_ok=True)

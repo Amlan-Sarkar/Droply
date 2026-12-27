@@ -173,7 +173,7 @@ Droply provides pre-compiled packages for Windows and Android. Development tools
 | **Framework** | .NET Framework 4.5+ |
 | **Media engine** | yt-dlp with bundled FFmpeg |
 | **Media capabilities** | High-resolution stream merging, audio conversion, playlist folders |
-| **Desktop integration** | Native taskbar integration & badges |
+| **Desktop integration** | Native taskbar integration, badges & Win32 System Tray mode |
 | **Testing note** | Tested on Windows 11 |
 
 [Browse all Windows releases →](https://github.com/Amlan-Sarkar/Droply/releases)
@@ -259,7 +259,7 @@ Droply uses yt-dlp to extract supported media across 1,000+ sites. Actual compat
 
 #### 3. Batch Downloads & Queue Management
 
-1. Switch to the Downloader view and paste multiple URLs (one per line).
+1. Click **Batch** in the Downloader input bar and paste multiple URLs (one per line).
 2. Apply a global quality preset and click download to process the queue.
 
 ---
@@ -274,7 +274,7 @@ Droply uses yt-dlp to extract supported media across 1,000+ sites. Actual compat
 #### 2. Downloads & Settings Sheets
 
 - Tap the **Downloads** icon in the top bar (or active bottom progress bar) to pause/resume active tasks, manage the **AUTO-FIFO Queue**, filter recent downloads by **All / Video / Audio**, and open saved files in your preferred player.
-- Tap the **Settings** gear icon to switch themes (**Neon Midnight**, **OLED Pure Black**, **Cyberpunk Cyan**), select **Stable / Nightly** engine channels, choose your **Download Location** (**Media Library**, **Downloads**, or a **Custom** SAF folder), toggle metadata/subtitles, or import `cookies.txt`.
+- Tap the **Settings** gear icon to switch themes (**Neon Midnight**, **OLED Pure Black**, **Cyberpunk Cyan**), select **Stable / Nightly** engine channels, choose your **Download Location** (**Media Library**, **Downloads**, or a **Custom** SAF folder), toggle metadata, **SponsorBlock**, and **multi-language subtitles**, or import `cookies.txt`.
 
 #### 3. Media Player Launching & File Access
 
@@ -351,7 +351,7 @@ Droply combines a local interface with its media extraction engine and supportin
 | **curl_cffi** | Browser TLS fingerprint impersonation on Windows |
 | **FFmpeg** | Stream merging, audio transcoding, metadata & subtitle embedding (Windows & Android NDK) |
 | **Microsoft Edge WebView2 + FastAPI** | Windows desktop interface and localhost API/SSE backend |
-| **Kotlin + Jetpack Compose (`youtubedl-android`)** | Native Android UI, foreground download service, and MediaStore integration |
+| **Kotlin + Jetpack Compose (`youtubedl-android`)** | Native Android UI, foreground download service, MediaStore & SAF storage integration |
 
 ---
 

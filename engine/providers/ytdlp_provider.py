@@ -1189,10 +1189,16 @@ class YtDlpProvider(BaseProvider):
             if embed_metadata and has_ffmpeg:
                 postprocessors.append({'key': 'FFmpegMetadata', 'add_metadata': True})
 
-            if download_subtitles:
+            if download_subtitles and not is_audio:
                 opts['writesubtitles'] = True
+                opts['writeautomaticsub'] = True
                 opts['subtitleslangs'] = [s.strip() for s in subtitle_langs.split(',') if s.strip()] or ['en']
                 opts['subtitlesformat'] = 'srt/best'
+                if has_ffmpeg:
+                    postprocessors.append({
+                        'key': 'FFmpegEmbedSubtitle',
+                        'already_have_subtitle': False,
+                    })
 
             if postprocessors:
                 opts['postprocessors'] = postprocessors
