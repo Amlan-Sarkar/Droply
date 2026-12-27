@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Release Tag (e.g. v1.4.5)'
+        description: 'Release Tag (e.g. v1.4.6)'
         required: false
-        default: 'v1.4.5'
+        default: 'v1.4.6'
 
 permissions:
   contents: write
@@ -44,7 +44,7 @@ jobs:
         shell: pwsh
         run: |
           $tag = if ("${{ github.event_name }}" -eq "workflow_dispatch") { "${{ inputs.tag_name }}" } else { "${{ github.ref_name }}" }
-          if (-not $tag -or $tag -eq "") { $tag = "v1.4.5" }
+          if (-not $tag -or $tag -eq "") { $tag = "v1.4.6" }
           $tagClean = $tag.TrimStart('v')
           Write-Host "Configuring Droply version: $tag (Clean: $tagClean)"
           Set-Content -Path VERSION -Value $tagClean
@@ -161,12 +161,18 @@ jobs:
       - name: List Release Assets
         run: ls -la release-assets
 
+      - name: Generate SHA-256 Checksums
+        run: |
+          cd release-assets
+          sha256sum Droply-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
       - name: Determine Release Tag
         id: release_tag
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             TAG="${{ inputs.tag_name }}"
-            if [ -z "$TAG" ]; then TAG="v1.4.5"; fi
+            if [ -z "$TAG" ]; then TAG="v1.4.6"; fi
           else
             TAG="${{ github.ref_name }}"
           fi

@@ -3,7 +3,7 @@ import os
 import re
 
 def main():
-    tag = sys.argv[1] if len(sys.argv) > 1 else "v1.4.5"
+    tag = sys.argv[1] if len(sys.argv) > 1 else "v1.4.6"
     ver = tag.lstrip("v")
     
     notes = ""
@@ -36,6 +36,25 @@ def main():
     else:
         android_link = f"⚠️ *APK artifact not attached to this build.* [All Releases](https://github.com/Amlan-Sarkar/Droply/releases)"
 
+    checksums_block = ""
+    sums_path = os.path.join("release-assets", "SHA256SUMS.txt")
+    if os.path.exists(sums_path):
+        rows = []
+        with open(sums_path, "r", encoding="utf-8") as sf:
+            for line in sf:
+                parts = line.strip().split(maxsplit=1)
+                if len(parts) == 2:
+                    digest, fname = parts[0], os.path.basename(parts[1])
+                    rows.append(f"| `{fname}` | `{digest}` |")
+        if rows:
+            checksums_block = (
+                "\n---\n\n### 🔐 Verification Checksums (SHA-256)\n\n"
+                "| File | SHA-256 Digest |\n"
+                "| :--- | :--- |\n"
+                + "\n".join(rows)
+                + f"\n\n*Full checksums file also attached: [SHA256SUMS.txt](https://github.com/Amlan-Sarkar/Droply/releases/download/{tag}/SHA256SUMS.txt)*\n"
+            )
+
     body = f"""### 🚀 What's New in this Release:
 {notes}
 
@@ -59,7 +78,7 @@ def main():
 | 🤖 **Android 7.0+ (ARM64 / ARMv7)** | Signed Release APK | {android_link} |
 
 > [!NOTE]
-> **Android Experimental Preview:** Rebuilt on native Jetpack Compose + `youtubedl-android` (`yt-dlp` + embedded FFmpeg NDK) with background foreground downloads, MediaStore integration (`Movies/Droply`, `Music/Droply`), SAF `cookies.txt` import, multi-codec audio, and switchable Droply themes. Please report any device-specific issues!
+> **Android Experimental Preview:** Rebuilt on native Jetpack Compose + `youtubedl-android` (`yt-dlp` + embedded FFmpeg NDK) with background foreground downloads, selectable storage (**Media Library**, `Downloads/Droply`, or custom SAF folders), SAF `cookies.txt` import, SponsorBlock, multi-language subtitles, multi-codec audio, and switchable Droply themes. Please report any device-specific issues!{checksums_block}
 """
     output_path = "release_body.md"
     with open(output_path, "w", encoding="utf-8") as f:

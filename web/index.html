@@ -638,6 +638,20 @@
             <p>Quiet as a resting kitten. Your finished downloads and saved files will appear here.</p>
           </div>
 
+          <!-- DISK BULK SELECTION BAR (Shown in Files on Disk view) -->
+          <div class="disk-bulk-bar" id="disk-bulk-bar" style="display: none;">
+            <label class="disk-bulk-check-label">
+              <input type="checkbox" id="chk-lib-select-all" />
+              <span id="disk-bulk-status">Select files to manage</span>
+            </label>
+            <div class="disk-bulk-actions">
+              <button class="secondary-btn btn-sm danger" id="btn-lib-bulk-delete" disabled>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                <span id="btn-lib-bulk-delete-label">Delete Selected</span>
+              </button>
+            </div>
+          </div>
+
           <!-- HISTORY ITEMS CONTAINER -->
           <div class="history-items-list" id="history-items-container"></div>
 
@@ -701,6 +715,22 @@
                 </div>
               </div>
 
+              <!-- 3b. Filename Template Presets -->
+              <div class="setting-item">
+                <div class="setting-info">
+                  <label>Filename Naming Format</label>
+                  <span>Choose how saved filenames are structured in your download folder.</span>
+                </div>
+                <div class="setting-control">
+                  <select id="setting-filename-template" class="custom-select">
+                    <option value="{title}">Video Title (Default)</option>
+                    <option value="{uploader} - {title}">Channel - Title</option>
+                    <option value="{upload_date} - {title}">Date - Title</option>
+                    <option value="{playlist_index} - {title}">Playlist # - Title</option>
+                  </select>
+                </div>
+              </div>
+
               <!-- 4. Max Concurrent Downloads -->
               <div class="setting-item">
                 <div class="setting-info">
@@ -751,6 +781,20 @@
                 </div>
               </div>
 
+              <!-- 6a. Minimize to System Tray -->
+              <div class="setting-item">
+                <div class="setting-info">
+                  <label>Close to System Tray</label>
+                  <span>Closing the window keeps Droply running in the Windows tray so playlists finish cleanly.</span>
+                </div>
+                <div class="setting-control">
+                  <label class="toggle-switch">
+                    <input type="checkbox" id="setting-minimize-to-tray" />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+              </div>
+
               <!-- 6b. Embed Metadata -->
               <div class="setting-item">
                 <div class="setting-info">
@@ -765,28 +809,46 @@
                 </div>
               </div>
 
-              <!-- 6c. Subtitles -->
+              <!-- 6c. SponsorBlock -->
               <div class="setting-item">
                 <div class="setting-info">
+                  <label>Skip Sponsor Segments (YouTube)</label>
+                  <span>Automatically remove SponsorBlock sponsor reads and self-promos during finalization.</span>
+                </div>
+                <div class="setting-control">
+                  <label class="toggle-switch">
+                    <input type="checkbox" id="setting-sponsorblock" />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+              </div>
+
+              <!-- 6d. Subtitles -->
+              <div class="setting-item setting-item-subtitles">
+                <div class="setting-info">
                   <label>Download Subtitles</label>
-                  <span>Downloads &amp; embeds closed captions into video files when available.</span>
+                  <span>Select one or more subtitle languages to fetch and embed when available.</span>
+                  <div class="subtitle-chips-panel" id="setting-subtitle-panel">
+                    <div class="subtitle-chips-wrap" id="setting-subtitle-chips">
+                      <button type="button" class="sub-lang-chip active" data-lang="en">English (en)</button>
+                      <button type="button" class="sub-lang-chip" data-lang="en-US">English US</button>
+                      <button type="button" class="sub-lang-chip" data-lang="hi">Hindi (hi)</button>
+                      <button type="button" class="sub-lang-chip" data-lang="es">Spanish (es)</button>
+                      <button type="button" class="sub-lang-chip" data-lang="fr">French (fr)</button>
+                      <button type="button" class="sub-lang-chip" data-lang="de">German (de)</button>
+                      <button type="button" class="sub-lang-chip" data-lang="ja">Japanese (ja)</button>
+                      <button type="button" class="sub-lang-chip" data-lang="ko">Korean (ko)</button>
+                      <button type="button" class="sub-lang-chip" data-lang="zh-Hans">Chinese (zh)</button>
+                      <button type="button" class="sub-lang-chip" data-lang="pt">Portuguese (pt)</button>
+                      <button type="button" class="sub-lang-chip" data-lang="ar">Arabic (ar)</button>
+                      <button type="button" class="sub-lang-chip" data-lang="ru">Russian (ru)</button>
+                      <button type="button" class="sub-lang-chip" data-lang="all">All Available</button>
+                    </div>
+                    <input type="text" id="setting-subtitle-custom" class="text-input subtitle-custom-input" placeholder="Extra ISO codes (e.g. it,nl)..." maxlength="64" />
+                    <input type="hidden" id="setting-subtitle-langs" value="en" />
+                  </div>
                 </div>
                 <div class="setting-control subtitle-setting-control">
-                  <select id="setting-subtitle-langs" class="custom-select compact-lang-select" title="Preferred subtitle language">
-                    <option value="en">English (en)</option>
-                    <option value="en,en-US">English All (en-US)</option>
-                    <option value="all">All Available</option>
-                    <option value="hi">Hindi (hi)</option>
-                    <option value="es">Spanish (es)</option>
-                    <option value="fr">French (fr)</option>
-                    <option value="de">German (de)</option>
-                    <option value="ja">Japanese (ja)</option>
-                    <option value="ko">Korean (ko)</option>
-                    <option value="zh-Hans,zh-Hant">Chinese (zh)</option>
-                    <option value="ar">Arabic (ar)</option>
-                    <option value="pt">Portuguese (pt)</option>
-                    <option value="ru">Russian (ru)</option>
-                  </select>
                   <label class="toggle-switch">
                     <input type="checkbox" id="setting-download-subtitles" />
                     <span class="toggle-slider"></span>

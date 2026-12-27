@@ -336,6 +336,9 @@ class BatchEnqueueRequest(BaseModel):
 class PathRequest(BaseModel):
     path: Optional[str] = Field(None, max_length=1000)
 
+class BulkDeleteLibraryRequest(BaseModel):
+    paths: List[str] = Field(..., max_length=500)
+
 class FileRequest(BaseModel):
     file_path: Optional[str] = Field("", max_length=1000)
     task_id: Optional[str] = Field(None, max_length=100)
@@ -1461,21 +1464,98 @@ _VIDEO_EXTS = {".mp4", ".mkv", ".webm", ".mov", ".avi", ".m4v"}
 _AUDIO_EXTS = {".mp3", ".m4a", ".wav", ".opus", ".flac", ".ogg"}
 
 
+def _probe_local_duration_str(file_path: Path, ext: str) -> str:
+    """Fast pure-Python duration extraction for local WAV and MP4/M4A/MOV files without spawning processes."""
+    try:
+        if ext == ".wav":
+            import wave
+            with wave.open(str(file_path), "rb") as w:
+                frames = w.getnframes()
+                rate = w.getframerate()
+                secs = int(frames / rate) if rate > 0 else 0
+                if secs > 0:
+                    m, s = divmod(secs, 60)
+                    h, m = divmod(m, 60)
+                    return f"{h:02d}:{m:02d}:{s:02d}" if h > 0 else f"{m:02d}:{s:02d}"
+        elif ext in (".mp4", ".m4a", ".mov", ".m4v"):
+            import struct
+            file_size = file_path.stat().st_size
+            with open(file_path, "rb") as f:
+                pos = 0
+                while pos + 8 <= file_size:
+                    f.seek(pos)
+                    header = f.read(8)
+                    if len(header) < 8:
+                        break
+                    box_size, box_type = struct.unpack(">I4s", header)
+                    hdr_len = 8
+                    if box_size == 1:
+                        ext_hdr = f.read(8)
+                        if len(ext_hdr) < 8:
+                            break
+                        box_size = struct.unpack(">Q", ext_hdr)[0]
+                        hdr_len = 16
+                    elif box_size == 0:
+                        box_size = file_size - pos
+                    if box_size < hdr_len:
+                        break
+                    if box_type == b"moov":
+                        moov_end = min(pos + box_size, file_size)
+                        sub_pos = pos + hdr_len
+                        while sub_pos + 8 <= moov_end:
+                            f.seek(sub_pos)
+                            sh = f.read(8)
+                            if len(sh) < 8:
+                                break
+                            s_size, s_type = struct.unpack(">I4s", sh)
+                            if s_size < 8:
+                                break
+                            if s_type == b"mvhd":
+                                ver = f.read(1)
+                                if not ver:
+                                    break
+                                if ver[0] == 0:
+                                    f.seek(sub_pos + 20)
+                                    ts, dur = struct.unpack(">II", f.read(8))
+                                else:
+                                    f.seek(sub_pos + 28)
+                                    ts, dur = struct.unpack(">IQ", f.read(12))
+                                secs = int(dur // ts) if ts > 0 else 0
+                                if secs > 0:
+                                    m, s = divmod(secs, 60)
+                                    h, m = divmod(m, 60)
+                                    return f"{h:02d}:{m:02d}:{s:02d}" if h > 0 else f"{m:02d}:{s:02d}"
+                                return ""
+                            sub_pos += s_size
+                        break
+                    pos += box_size
+    except Exception:
+        pass
+    return ""
+
+
 @app.get("/api/library/files")
 async def list_library_files():
     """Lists media files present in the active download directory and 1-level playlist subfolders."""
     root = Path(settings_manager.get("download_dir", get_default_download_dir())).resolve()
 
-    # Cross-reference thumbnails and platform metadata from download history
+    # Cross-reference thumbnails, platform, duration, and format metadata from download history
     meta_by_path: Dict[str, Dict[str, Any]] = {}
     meta_by_name: Dict[str, Dict[str, Any]] = {}
     for rec in history_manager.get_all():
         fp = rec.get("file_path")
         thumb = rec.get("thumbnail") or ""
         plat = rec.get("platform") or ""
-        if not (thumb or plat):
+        dur = rec.get("duration_str") or ""
+        fmt_label = rec.get("format_label") or ""
+        if not (thumb or plat or dur or fmt_label):
             continue
-        info = {"thumbnail": thumb, "platform": plat}
+        info = {
+            "thumbnail": thumb,
+            "platform": plat,
+            "duration_str": dur,
+            "format_label": fmt_label,
+        }
         if fp:
             norm_fp = os.path.normcase(os.path.abspath(str(fp)))
             meta_by_path.setdefault(norm_fp, info)
@@ -1508,6 +1588,7 @@ async def list_library_files():
                 resolved_str = str(f.resolve())
                 norm_key = os.path.normcase(resolved_str)
                 hist_meta = meta_by_path.get(norm_key) or meta_by_name.get(f.name.lower(), {})
+                duration_str = hist_meta.get("duration_str") or _probe_local_duration_str(f, ext)
                 items.append({
                     "path": resolved_str,
                     "name": f.name,
@@ -1518,6 +1599,8 @@ async def list_library_files():
                     "modified_ms": int(st.st_mtime * 1000),
                     "thumbnail": hist_meta.get("thumbnail", ""),
                     "platform": hist_meta.get("platform", ""),
+                    "duration_str": duration_str,
+                    "format_label": hist_meta.get("format_label", ""),
                 })
         except Exception:
             continue
@@ -1542,6 +1625,35 @@ async def delete_library_file(path: str):
         raise HTTPException(status_code=403, detail="Refused to delete file outside the download directory.")
     target.unlink()
     return {"status": "success", "deleted": str(target)}
+
+
+@app.post("/api/library/files/delete")
+async def bulk_delete_library_files(req: BulkDeleteLibraryRequest):
+    """Bulk-deletes selected downloaded media files inside the active download directory (traversal-safe)."""
+    root = Path(settings_manager.get("download_dir", get_default_download_dir())).resolve()
+    deleted: List[str] = []
+    errors: List[Dict[str, str]] = []
+    for raw_path in req.paths:
+        if not raw_path or not isinstance(raw_path, str):
+            continue
+        try:
+            target = Path(raw_path).resolve()
+            if not is_safe_subpath(target, root):
+                errors.append({"path": raw_path, "error": "Outside download directory"})
+                continue
+            if not target.exists() or not target.is_file():
+                errors.append({"path": raw_path, "error": "File not found"})
+                continue
+            target.unlink()
+            deleted.append(str(target))
+        except Exception as e:
+            errors.append({"path": raw_path, "error": str(e)})
+    return {
+        "status": "success" if deleted or not errors else "partial",
+        "deleted_count": len(deleted),
+        "deleted": deleted,
+        "errors": errors,
+    }
 
 
 

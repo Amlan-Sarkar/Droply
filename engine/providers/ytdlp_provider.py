@@ -255,6 +255,25 @@ def _raise_mapped_error(raw_err: Any) -> None:
     raise ValueError(f"{d['friendly']}|SPLIT|{d['suggestion']}|SPLIT|{d['technical']}|SPLIT|{d['code']}|SPLIT|{d['source']}")
 
 
+_YT_TEMPLATE_TOKEN_MAP = {
+    "{title}": "%(title).140B",
+    "{uploader}": "%(uploader,channel|Creator).50B",
+    "{upload_date}": "%(upload_date>%Y-%m-%d|Unknown)s",
+    "{playlist_index}": "%(playlist_index|01)s",
+}
+
+
+def resolve_ytdlp_filename_template(template: str) -> str:
+    """Converts a Droply filename preset into a safe yt-dlp output template stem."""
+    raw = (template or "{title}").strip()
+    if not raw:
+        return ""
+    sanitized = re.sub(r'[<>:"/\\|?*]', "_", raw).strip()
+    for token, ytdlp_token in _YT_TEMPLATE_TOKEN_MAP.items():
+        sanitized = sanitized.replace(token, ytdlp_token)
+    return sanitized
+
+
 class YtDlpProvider(BaseProvider):
     def __init__(self):
         self.ffmpeg_path = self._locate_ffmpeg()
@@ -981,6 +1000,7 @@ class YtDlpProvider(BaseProvider):
         embed_metadata: Optional[bool] = None,
         download_subtitles: Optional[bool] = None,
         subtitle_langs: Optional[str] = None,
+        sponsorblock_remove: Optional[bool] = None,
     ) -> Dict[str, Any]:
         os.makedirs(output_dir, exist_ok=True)
         final_file_info: Dict[str, str] = {}
@@ -994,10 +1014,13 @@ class YtDlpProvider(BaseProvider):
                 download_subtitles = bool(settings_manager.get("download_subtitles", False))
             if subtitle_langs is None:
                 subtitle_langs = str(settings_manager.get("subtitle_langs", "en") or "en")
+            if sponsorblock_remove is None:
+                sponsorblock_remove = bool(settings_manager.get("sponsorblock_remove", False))
         except Exception:
             embed_metadata = True if embed_metadata is None else embed_metadata
             download_subtitles = False if download_subtitles is None else download_subtitles
             subtitle_langs = subtitle_langs or "en"
+            sponsorblock_remove = False if sponsorblock_remove is None else sponsorblock_remove
 
         def ytdl_hook(d):
             if cancel_check():
@@ -1026,6 +1049,11 @@ class YtDlpProvider(BaseProvider):
                 fn = d.get('filename')
                 if fn:
                     final_file_info['finished_path'] = fn
+                    if not resolved_stem and on_stem_assigned:
+                        try:
+                            on_stem_assigned(Path(fn).stem)
+                        except Exception:
+                            pass
                 on_progress({
                     "status": "processing",
                     "percent": 99.0,
@@ -1043,10 +1071,11 @@ class YtDlpProvider(BaseProvider):
                 if fn and os.path.exists(fn):
                     final_file_info['final_path'] = fn
 
-        # Reuse reserved stem when resuming a paused download; otherwise allocate a fresh unique stem
+        # Reuse reserved stem when resuming a paused download; otherwise use custom preset or fresh unique stem
         target_ext = f".{target_codec}" if is_audio else ".mp4"
+        normalized_template = (filename_template or "{title}").strip() or "{title}"
         resolved_stem = (chosen_stem or "").strip()
-        if not resolved_stem:
+        if not resolved_stem and normalized_template == "{title}":
             clean_title = sanitize_filename(title.strip() if title else "", max_length=150) if title else ""
             if clean_title and clean_title.lower() not in ("analyzing...", "web media", "unknown"):
                 unique_name = get_unique_filename(output_dir, f"{clean_title}{target_ext}")
@@ -1060,6 +1089,9 @@ class YtDlpProvider(BaseProvider):
 
         if resolved_stem:
             outtmpl = os.path.join(output_dir, f"{resolved_stem}.%(ext)s")
+        elif normalized_template != "{title}":
+            tpl_stem = resolve_ytdlp_filename_template(normalized_template)
+            outtmpl = os.path.join(output_dir, f"{tpl_stem}.%(ext)s" if tpl_stem else '%(title).150B [%(id)s].%(ext)s')
         else:
             outtmpl = os.path.join(output_dir, '%(title).150B [%(id)s].%(ext)s')
 
@@ -1136,6 +1168,23 @@ class YtDlpProvider(BaseProvider):
                     opts['format_sort'] = fmt_sort
                 if has_ffmpeg:
                     opts['merge_output_format'] = 'mp4'
+
+            if sponsorblock_remove and is_yt and has_ffmpeg:
+                sb_cats = {'sponsor', 'selfpromo'}
+                postprocessors.append({
+                    'key': 'SponsorBlock',
+                    'categories': sb_cats,
+                    'api': 'https://sponsor.ajay.app',
+                    'when': 'after_filter',
+                })
+                postprocessors.append({
+                    'key': 'ModifyChapters',
+                    'force_keyframes': False,
+                    'remove_chapters_patterns': [],
+                    'remove_ranges': [],
+                    'remove_sponsor_segments': sb_cats,
+                    'sponsorblock_chapter_title': '[SponsorBlock]: %(category_names)l',
+                })
 
             if embed_metadata and has_ffmpeg:
                 postprocessors.append({'key': 'FFmpegMetadata', 'add_metadata': True})
@@ -1242,11 +1291,15 @@ class YtDlpProvider(BaseProvider):
             "eta_str": "00:00"
         })
 
+        duration_sec = int(info.get("duration") or 0) if isinstance(info, dict) else 0
+        duration_str = format_seconds(duration_sec) if duration_sec > 0 else ""
+
         return {
             "file_path": saved_file,
             "filename": filename,
             "file_size": final_size,
-            "file_size_str": format_bytes(final_size)
+            "file_size_str": format_bytes(final_size),
+            "duration_str": duration_str,
         }
 
     def capabilities(self) -> ProviderCapabilities:

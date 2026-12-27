@@ -267,6 +267,95 @@ class TestMilestoneAHardeningAndEngine(unittest.TestCase):
                 },
             )
 
+    def test_v146_features_filename_templates_and_bulk_library_delete(self):
+        from engine.providers.ytdlp_provider import resolve_ytdlp_filename_template
+        import wave
+
+        self.assertEqual(resolve_ytdlp_filename_template("{uploader} - {title}"), "%(uploader,channel|Creator).50B - %(title).140B")
+        self.assertEqual(resolve_ytdlp_filename_template("{upload_date} - {title}"), "%(upload_date>%Y-%m-%d|Unknown)s - %(title).140B")
+        self.assertEqual(resolve_ytdlp_filename_template("{playlist_index} - {title}"), "%(playlist_index|01)s - %(title).140B")
+
+        resp = client.get("/")
+        self.assertEqual(resp.status_code, 200)
+        for element_id in (
+            "setting-filename-template",
+            "setting-sponsorblock",
+            "setting-minimize-to-tray",
+            "setting-subtitle-chips",
+            "setting-subtitle-custom",
+            "chk-lib-select-all",
+            "btn-lib-bulk-delete",
+        ):
+            self.assertIn(f'id="{element_id}"', resp.text)
+
+        dl_dir = Path(self.temp_dir) / "bulk_dl"
+        dl_dir.mkdir(parents=True, exist_ok=True)
+        wav_path = dl_dir / "tone.wav"
+        with wave.open(str(wav_path), "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(8000)
+            wf.writeframes(b"\x00\x00" * 16000)  # 2 seconds
+
+        extra_mp4 = dl_dir / "clip.mp4"
+        extra_mp4.write_bytes(b"0" * 512)
+        outside = Path(self.temp_dir) / "outside_bulk.mp4"
+        outside.write_bytes(b"1" * 512)
+
+        orig = client.get("/api/settings").json()
+        try:
+            client.post("/api/settings", json={"settings": {"download_dir": str(dl_dir)}})
+            r_list = client.get("/api/library/files")
+            self.assertEqual(r_list.status_code, 200)
+            items_by_name = {i["name"]: i for i in r_list.json()["items"]}
+            self.assertIn("tone.wav", items_by_name)
+            self.assertEqual(items_by_name["tone.wav"]["duration_str"], "00:02")
+
+            # Bulk delete deletes valid paths and blocks traversal outside download_dir
+            r_bulk = client.post(
+                "/api/library/files/delete",
+                json={"paths": [str(wav_path), str(extra_mp4), str(outside)]},
+            )
+            self.assertEqual(r_bulk.status_code, 200)
+            body = r_bulk.json()
+            self.assertEqual(body["deleted_count"], 2)
+            self.assertFalse(wav_path.exists())
+            self.assertFalse(extra_mp4.exists())
+            self.assertTrue(outside.exists())
+            self.assertEqual(len(body["errors"]), 1)
+
+            # Verify v1.4.6 settings keys round-trip cleanly
+            upd = client.post(
+                "/api/settings",
+                json={
+                    "settings": {
+                        "filename_template": "{uploader} - {title}",
+                        "sponsorblock_remove": True,
+                        "minimize_to_tray": True,
+                        "subtitle_langs": "en,hi,ja",
+                    }
+                },
+            )
+            self.assertEqual(upd.status_code, 200)
+            saved = upd.json()
+            self.assertEqual(saved["filename_template"], "{uploader} - {title}")
+            self.assertTrue(saved["sponsorblock_remove"])
+            self.assertTrue(saved["minimize_to_tray"])
+            self.assertEqual(saved["subtitle_langs"], "en,hi,ja")
+        finally:
+            client.post(
+                "/api/settings",
+                json={
+                    "settings": {
+                        "download_dir": orig["download_dir"],
+                        "filename_template": orig.get("filename_template", "{title}"),
+                        "sponsorblock_remove": orig.get("sponsorblock_remove", False),
+                        "minimize_to_tray": orig.get("minimize_to_tray", False),
+                        "subtitle_langs": orig.get("subtitle_langs", "en"),
+                    }
+                },
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

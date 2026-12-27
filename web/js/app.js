@@ -1289,8 +1289,53 @@ class DroplyApp {
       });
     }
 
-    // History item card click delegation
+    const chkSelectAll = document.getElementById('chk-lib-select-all');
+    const btnBulkDelete = document.getElementById('btn-lib-bulk-delete');
+    if (chkSelectAll) {
+      chkSelectAll.addEventListener('change', () => {
+        const visibleFiles = this.getFilteredLibraryItems();
+        if (chkSelectAll.checked) {
+          visibleFiles.forEach(f => { if (f.path) this.selectedDiskPaths.add(f.path); });
+        } else {
+          visibleFiles.forEach(f => { if (f.path) this.selectedDiskPaths.delete(f.path); });
+        }
+        this.renderLibraryView();
+      });
+    }
+    if (btnBulkDelete) {
+      btnBulkDelete.addEventListener('click', async () => {
+        const paths = Array.from(this.selectedDiskPaths);
+        if (paths.length === 0) return;
+        if (!confirm(`Permanently delete ${paths.length} selected file(s) from disk? This cannot be undone.`)) return;
+        try {
+          const res = await api.deleteLibraryFilesBulk(paths);
+          const removedSet = new Set(res.deleted || paths);
+          this.diskFiles = (this.diskFiles || []).filter(f => !removedSet.has(f.path));
+          removedSet.forEach(p => this.selectedDiskPaths.delete(p));
+          this.renderLibraryView();
+          Components.showToast(`Deleted ${res.deleted_count ?? removedSet.size} file(s) from disk.`, 'info');
+        } catch (err) {
+          Components.showToast(`Bulk delete failed: ${err.message}`, 'error');
+        }
+      });
+    }
+
+    // History item card click & checkbox delegation
     if (container) {
+      container.addEventListener('change', (e) => {
+        const cb = e.target.closest('.disk-select-cb');
+        if (!cb) return;
+        const path = cb.getAttribute('data-path');
+        if (!path) return;
+        if (cb.checked) {
+          this.selectedDiskPaths.add(path);
+        } else {
+          this.selectedDiskPaths.delete(path);
+        }
+        cb.closest('.disk-file-card')?.classList.toggle('selected', cb.checked);
+        this.updateDiskBulkBar(this.getFilteredLibraryItems());
+      });
+
       container.addEventListener('click', async (e) => {
         const target = e.target.closest('[data-action]');
         if (!target) return;
@@ -1317,6 +1362,7 @@ class DroplyApp {
           try {
             await api.deleteLibraryFile(path);
             this.diskFiles = (this.diskFiles || []).filter(f => f.path !== path);
+            this.selectedDiskPaths.delete(path);
             this.renderLibraryView();
             Components.showToast(`Deleted "${name}" from disk.`, 'info');
           } catch (err) {
@@ -1345,6 +1391,11 @@ class DroplyApp {
     try {
       const data = await api.getLibraryFiles();
       this.diskFiles = (data && Array.isArray(data.items)) ? data.items : [];
+      const validPaths = new Set(this.diskFiles.map(f => f.path));
+      if (!this.selectedDiskPaths) this.selectedDiskPaths = new Set();
+      Array.from(this.selectedDiskPaths).forEach(p => {
+        if (!validPaths.has(p)) this.selectedDiskPaths.delete(p);
+      });
       this.renderLibraryView();
     } catch (e) {
       console.error("Load disk files error:", e);
@@ -1352,19 +1403,16 @@ class DroplyApp {
     }
   }
 
-  renderLibraryView() {
-    const container = document.getElementById('history-items-container');
-    const emptyState = document.getElementById('history-empty-state');
+  getFilteredLibraryItems() {
     const searchInput = document.getElementById('hist-search-input');
     const query = searchInput ? searchInput.value.toLowerCase().trim() : '';
-
     const sourceItems = this.libraryView === 'files' ? (this.diskFiles || []) : (this.historyItems || []);
 
-    const filtered = sourceItems.filter(it => {
+    return sourceItems.filter(it => {
       if (this.libraryView === 'files') {
         if (this.libraryKindFilter !== 'all' && it.kind !== this.libraryKindFilter) return false;
         if (query) {
-          const hay = `${it.name || ''} ${it.folder || ''} ${it.ext || ''}`.toLowerCase();
+          const hay = `${it.name || ''} ${it.folder || ''} ${it.ext || ''} ${it.format_label || ''}`.toLowerCase();
           if (!hay.includes(query)) return false;
         }
         return true;
@@ -1380,6 +1428,42 @@ class DroplyApp {
       }
       return true;
     });
+  }
+
+  updateDiskBulkBar(filtered) {
+    const bar = document.getElementById('disk-bulk-bar');
+    if (!bar) return;
+    if (this.libraryView !== 'files' || !filtered || filtered.length === 0) {
+      bar.style.display = 'none';
+      return;
+    }
+    bar.style.display = 'flex';
+    if (!this.selectedDiskPaths) this.selectedDiskPaths = new Set();
+    const selectedCount = filtered.filter(it => this.selectedDiskPaths.has(it.path)).length;
+    const totalSelected = this.selectedDiskPaths.size;
+
+    const chkAll = document.getElementById('chk-lib-select-all');
+    const status = document.getElementById('disk-bulk-status');
+    const btnDel = document.getElementById('btn-lib-bulk-delete');
+    const btnLbl = document.getElementById('btn-lib-bulk-delete-label');
+
+    if (chkAll) {
+      chkAll.checked = filtered.length > 0 && selectedCount === filtered.length;
+      chkAll.indeterminate = selectedCount > 0 && selectedCount < filtered.length;
+    }
+    if (status) {
+      status.textContent = totalSelected > 0 ? `${totalSelected} file(s) selected` : 'Select files to manage';
+    }
+    if (btnDel) btnDel.disabled = totalSelected === 0;
+    if (btnLbl) btnLbl.textContent = totalSelected > 0 ? `Delete Selected (${totalSelected})` : 'Delete Selected';
+  }
+
+  renderLibraryView() {
+    const container = document.getElementById('history-items-container');
+    const emptyState = document.getElementById('history-empty-state');
+    const sourceItems = this.libraryView === 'files' ? (this.diskFiles || []) : (this.historyItems || []);
+    const filtered = this.getFilteredLibraryItems();
+    if (!this.selectedDiskPaths) this.selectedDiskPaths = new Set();
 
     let totalBytes = 0;
     sourceItems.forEach(it => {
@@ -1397,6 +1481,8 @@ class DroplyApp {
     if (statSize) statSize.textContent = Components.formatBytes(totalBytes);
     if (statFolder) statFolder.textContent = this.settings.download_dir || 'Downloads/Droply';
 
+    this.updateDiskBulkBar(filtered);
+
     if (emptyState) {
       emptyState.style.display = filtered.length === 0 ? 'block' : 'none';
     }
@@ -1406,7 +1492,7 @@ class DroplyApp {
       filtered.forEach(it => {
         try {
           const card = this.libraryView === 'files'
-            ? Components.renderDiskFileItem(it)
+            ? Components.renderDiskFileItem(it, this.selectedDiskPaths.has(it.path))
             : Components.renderHistoryItem(it);
           if (card) container.appendChild(card);
         } catch (cardErr) {
@@ -1526,20 +1612,64 @@ class DroplyApp {
     }
 
     const dlSubtitlesToggle = document.getElementById('setting-download-subtitles');
-    const subLangSelect = document.getElementById('setting-subtitle-langs');
-    if (dlSubtitlesToggle && subLangSelect) {
+    const subPanel = document.getElementById('setting-subtitle-panel');
+    const subChipsWrap = document.getElementById('setting-subtitle-chips');
+    const subCustomInput = document.getElementById('setting-subtitle-custom');
+    const subHiddenInput = document.getElementById('setting-subtitle-langs');
+
+    const syncSubtitleHiddenValue = () => {
+      if (!subHiddenInput) return;
+      const selected = [];
+      if (subChipsWrap) {
+        subChipsWrap.querySelectorAll('.sub-lang-chip.active').forEach(btn => {
+          const code = btn.getAttribute('data-lang');
+          if (code) selected.push(code);
+        });
+      }
+      const extra = (subCustomInput ? subCustomInput.value : '')
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean);
+      const merged = Array.from(new Set([...selected, ...extra]));
+      subHiddenInput.value = merged.length > 0 ? merged.join(',') : 'en';
+    };
+
+    if (subChipsWrap) {
+      subChipsWrap.addEventListener('click', (e) => {
+        const chip = e.target.closest('.sub-lang-chip');
+        if (!chip) return;
+        const lang = chip.getAttribute('data-lang');
+        if (lang === 'all') {
+          const nextActive = !chip.classList.contains('active');
+          subChipsWrap.querySelectorAll('.sub-lang-chip').forEach(c => c.classList.remove('active'));
+          if (nextActive) chip.classList.add('active');
+        } else {
+          subChipsWrap.querySelector('.sub-lang-chip[data-lang="all"]')?.classList.remove('active');
+          chip.classList.toggle('active');
+        }
+        syncSubtitleHiddenValue();
+      });
+    }
+    if (subCustomInput) {
+      subCustomInput.addEventListener('input', syncSubtitleHiddenValue);
+    }
+    if (dlSubtitlesToggle && subPanel) {
       dlSubtitlesToggle.addEventListener('change', () => {
-        subLangSelect.disabled = !dlSubtitlesToggle.checked;
+        subPanel.classList.toggle('disabled', !dlSubtitlesToggle.checked);
       });
     }
 
     if (btnSave) {
       btnSave.addEventListener('click', async () => {
+        syncSubtitleHiddenValue();
         const dirInput = document.getElementById('setting-dir-input');
         const vQual = document.getElementById('setting-video-quality');
         const aCodec = document.getElementById('setting-audio-codec');
+        const fnTemplate = document.getElementById('setting-filename-template');
         const notif = document.getElementById('setting-notifications');
+        const minToTray = document.getElementById('setting-minimize-to-tray');
         const embedMeta = document.getElementById('setting-embed-metadata');
+        const sponsorBlock = document.getElementById('setting-sponsorblock');
         const dlSubtitles = document.getElementById('setting-download-subtitles');
         const subLangs = document.getElementById('setting-subtitle-langs');
         const engineChan = document.getElementById('setting-engine-channel');
@@ -1551,9 +1681,12 @@ class DroplyApp {
           download_dir: dirInput ? dirInput.value : (this.settings.download_dir || ''),
           default_video_quality: vQual ? vQual.value : (this.settings.default_video_quality || 'best'),
           default_audio_format: aCodec ? aCodec.value : (this.settings.default_audio_format || 'mp3'),
+          filename_template: fnTemplate ? fnTemplate.value : (this.settings.filename_template || '{title}'),
           max_concurrent_downloads: sliderConcurrent ? parseInt(sliderConcurrent.value, 10) : (this.settings.max_concurrent_downloads || 3),
           notifications: notif ? notif.checked : (this.settings.notifications !== false),
+          minimize_to_tray: minToTray ? minToTray.checked : Boolean(this.settings.minimize_to_tray),
           embed_metadata: embedMeta ? embedMeta.checked : (this.settings.embed_metadata !== false),
+          sponsorblock_remove: sponsorBlock ? sponsorBlock.checked : Boolean(this.settings.sponsorblock_remove),
           download_subtitles: dlSubtitles ? dlSubtitles.checked : Boolean(this.settings.download_subtitles),
           subtitle_langs: subLangs && subLangs.value.trim() ? subLangs.value.trim() : (this.settings.subtitle_langs || 'en'),
           engine_channel: engineChan ? engineChan.value : (this.settings.engine_channel || 'stable'),
@@ -1594,6 +1727,9 @@ class DroplyApp {
       const aCodec = document.getElementById('setting-audio-codec');
       if (aCodec) aCodec.value = this.settings.default_audio_format || 'mp3';
 
+      const fnTemplate = document.getElementById('setting-filename-template');
+      if (fnTemplate) fnTemplate.value = this.settings.filename_template || '{title}';
+
       const concurrent = document.getElementById('setting-concurrent');
       if (concurrent) concurrent.value = this.settings.max_concurrent_downloads || 3;
 
@@ -1603,25 +1739,41 @@ class DroplyApp {
       const notif = document.getElementById('setting-notifications');
       if (notif) notif.checked = this.settings.notifications !== false;
 
+      const minToTray = document.getElementById('setting-minimize-to-tray');
+      if (minToTray) minToTray.checked = Boolean(this.settings.minimize_to_tray);
+
       const embedMeta = document.getElementById('setting-embed-metadata');
       if (embedMeta) embedMeta.checked = this.settings.embed_metadata !== false;
+
+      const sponsorBlock = document.getElementById('setting-sponsorblock');
+      if (sponsorBlock) sponsorBlock.checked = Boolean(this.settings.sponsorblock_remove);
 
       const dlSubtitles = document.getElementById('setting-download-subtitles');
       if (dlSubtitles) dlSubtitles.checked = Boolean(this.settings.download_subtitles);
 
       const subLangs = document.getElementById('setting-subtitle-langs');
+      const subPanel = document.getElementById('setting-subtitle-panel');
+      const subChipsWrap = document.getElementById('setting-subtitle-chips');
+      const subCustomInput = document.getElementById('setting-subtitle-custom');
+      const savedLangRaw = String(this.settings.subtitle_langs || 'en');
+      const savedCodes = savedLangRaw.split(',').map(s => s.trim()).filter(Boolean);
+      const presetCodes = new Set();
+      if (subChipsWrap) {
+        subChipsWrap.querySelectorAll('.sub-lang-chip').forEach(chip => {
+          const code = chip.getAttribute('data-lang');
+          if (code) presetCodes.add(code);
+          chip.classList.toggle('active', Boolean(code && savedCodes.includes(code)));
+        });
+      }
+      if (subCustomInput) {
+        const extra = savedCodes.filter(c => !presetCodes.has(c));
+        subCustomInput.value = extra.join(', ');
+      }
       if (subLangs) {
-        const savedLang = this.settings.subtitle_langs || 'en';
-        if (!Array.from(subLangs.options).some(opt => opt.value === savedLang)) {
-          const opt = document.createElement('option');
-          opt.value = savedLang;
-          opt.textContent = savedLang;
-          subLangs.appendChild(opt);
-        }
-        subLangs.value = savedLang;
-        if (dlSubtitles) {
-          subLangs.disabled = !dlSubtitles.checked;
-        }
+        subLangs.value = savedCodes.length > 0 ? savedCodes.join(',') : 'en';
+      }
+      if (subPanel && dlSubtitles) {
+        subPanel.classList.toggle('disabled', !dlSubtitles.checked);
       }
 
       const engineChan = document.getElementById('setting-engine-channel');

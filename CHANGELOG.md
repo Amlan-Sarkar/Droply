@@ -2,6 +2,20 @@
 
 All notable changes to Droply will be documented in this file.
 
+## [1.4.6]
+
+- **Windows Desktop Workflow & Controls:**
+  - Added **Close to System Tray** (`minimize_to_tray`) using native Windows tray integration so long playlist downloads continue running cleanly in the background.
+  - Added **Filename Naming Format** presets in Settings (`{title}`, `{uploader} - {title}`, `{upload_date} - {title}`, `{playlist_index} - {title}`) wired directly into `yt-dlp` output templates.
+  - Replaced the subtitle dropdown/input with a **Multi-Select Subtitle Language Picker** (language pills plus custom ISO code support).
+  - Added optional **SponsorBlock** toggle (`Skip Sponsor Segments`) for YouTube downloads.
+  - Enriched **Library & History → Files on Disk** cards with duration badges (`MP4`/`M4A`/`WAV`/history metadata) and quality labels, plus checkboxes and traversal-safe **Bulk Delete** (`POST /api/library/files/delete`).
+- **Android Native Enhancements (Experimental):**
+  - Added **Thumbnails in Downloads Sheet** on active and recent download cards via Coil (`AsyncImage`).
+  - Added **Multi-Select Subtitle Language Chips** and **Skip Sponsor Segments (SponsorBlock)** toggle in Android Settings.
+- **Release Security & Integrity:**
+  - Added automatic **SHA-256 checksums** (`SHA256SUMS.txt` and release notes verification table) to GitHub Releases.
+
 ## [1.4.5]
 
 - **Windows Download Engine & Reliability Upgrades:**

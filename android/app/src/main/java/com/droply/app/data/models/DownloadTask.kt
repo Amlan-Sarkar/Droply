@@ -19,6 +19,7 @@ data class QueuedDownloadTask(
     val title: String,
     val isAudio: Boolean = false,
     val isPlaylist: Boolean = false,
+    val thumbnailUrl: String? = null,
     val addedAt: Long = System.currentTimeMillis()
 )
 
@@ -36,7 +37,8 @@ data class DownloadTaskProgress(
     val savedFilePath: String? = null,
     val errorMessage: String? = null,
     val isAudio: Boolean = false,
-    val mimeType: String? = null
+    val mimeType: String? = null,
+    val thumbnailUrl: String? = null
 )
 
 fun isAudioQualityId(qualityId: String): Boolean =

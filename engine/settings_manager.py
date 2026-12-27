@@ -38,6 +38,8 @@ class SettingsManager:
             "embed_metadata": True,
             "download_subtitles": False,
             "subtitle_langs": "en",
+            "sponsorblock_remove": False,
+            "minimize_to_tray": False,
         }
 
     def _load(self) -> Dict[str, Any]:

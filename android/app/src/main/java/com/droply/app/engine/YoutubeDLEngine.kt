@@ -382,6 +382,10 @@ object YoutubeDLEngine {
                     }
                 }
 
+                if (userSettings.sponsorblockRemove && isYouTubeUrl(targetUrl)) {
+                    req.addOption("--sponsorblock-remove", "sponsor,selfpromo")
+                }
+
                 if (userSettings.downloadSubtitles && !qualityId.startsWith("audio_")) {
                     req.addOption("--write-subs")
                     req.addOption("--write-auto-subs")

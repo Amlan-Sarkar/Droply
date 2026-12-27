@@ -33,6 +33,7 @@ class DownloadForegroundService : Service() {
     private var activeTitle: String = "Media Download"
     private var activeIsAudio: Boolean = false
     private var activeIsPlaylist: Boolean = false
+    private var activeThumbnailUrl: String? = null
     private var isPaused: Boolean = false
     private var isCancelled: Boolean = false
     private var lastProgressEmitTime: Long = 0L
@@ -55,6 +56,7 @@ class DownloadForegroundService : Service() {
         const val EXTRA_TITLE = "EXTRA_TITLE"
         const val EXTRA_IS_AUDIO = "EXTRA_IS_AUDIO"
         const val EXTRA_IS_PLAYLIST = "EXTRA_IS_PLAYLIST"
+        const val EXTRA_THUMBNAIL_URL = "EXTRA_THUMBNAIL_URL"
         const val EXTRA_TASK_ID = "EXTRA_TASK_ID"
 
         private const val TAG = "DownloadService"
@@ -73,7 +75,8 @@ class DownloadForegroundService : Service() {
             quality: String,
             title: String,
             isAudio: Boolean,
-            isPlaylist: Boolean = false
+            isPlaylist: Boolean = false,
+            thumbnailUrl: String? = null
         ) {
             val intent = Intent(context, DownloadForegroundService::class.java).apply {
                 action = ACTION_START
@@ -82,6 +85,9 @@ class DownloadForegroundService : Service() {
                 putExtra(EXTRA_TITLE, title)
                 putExtra(EXTRA_IS_AUDIO, isAudio)
                 putExtra(EXTRA_IS_PLAYLIST, isPlaylist)
+                if (!thumbnailUrl.isNullOrBlank()) {
+                    putExtra(EXTRA_THUMBNAIL_URL, thumbnailUrl)
+                }
             }
             dispatchServiceIntent(context, intent)
         }
@@ -139,6 +145,7 @@ class DownloadForegroundService : Service() {
                 val title = intent.getStringExtra(EXTRA_TITLE) ?: "Media Download"
                 val isAudio = intent.getBooleanExtra(EXTRA_IS_AUDIO, false)
                 val isPlaylist = intent.getBooleanExtra(EXTRA_IS_PLAYLIST, false)
+                val thumbnailUrl = intent.getStringExtra(EXTRA_THUMBNAIL_URL)
 
                 val isBusy = (downloadJob?.isActive == true || isPaused) && activeUrl.isNotBlank()
                 if (isBusy) {
@@ -147,13 +154,14 @@ class DownloadForegroundService : Service() {
                         quality = quality,
                         title = title,
                         isAudio = isAudio,
-                        isPlaylist = isPlaylist
+                        isPlaylist = isPlaylist,
+                        thumbnailUrl = thumbnailUrl
                     )
                     DownloadTracker.enqueueTask(queuedTask)
                     return START_STICKY
                 }
 
-                startDownloadTask(url, quality, title, isAudio, isPlaylist)
+                startDownloadTask(url, quality, title, isAudio, isPlaylist, thumbnailUrl)
             }
 
             ACTION_PAUSE -> {
@@ -311,7 +319,8 @@ class DownloadForegroundService : Service() {
                             currentTitle = activeTitle,
                             completedItems = playlistCompleted,
                             totalItems = playlistTotal,
-                            isAudio = activeIsAudio
+                            isAudio = activeIsAudio,
+                            thumbnailUrl = activeThumbnailUrl
                         )
                     )
                 }
@@ -346,7 +355,8 @@ class DownloadForegroundService : Service() {
                         completedItems = savedCount,
                         totalItems = savedCount.coerceAtLeast(1),
                         savedFilePath = lastSavedUri,
-                        isAudio = activeIsAudio
+                        isAudio = activeIsAudio,
+                        thumbnailUrl = activeThumbnailUrl
                     )
                 )
                 showCompleteNotification(activeTitle, savedCount, lastSavedUri)
@@ -366,7 +376,8 @@ class DownloadForegroundService : Service() {
                             status = TaskStatus.FAILED,
                             currentTitle = activeTitle,
                             errorMessage = error.message ?: "Download failed",
-                            isAudio = activeIsAudio
+                            isAudio = activeIsAudio,
+                            thumbnailUrl = activeThumbnailUrl
                         )
                     )
                     showFailedNotification(activeTitle, error.message ?: "Download encountered an error")
@@ -381,13 +392,15 @@ class DownloadForegroundService : Service() {
         quality: String,
         title: String,
         isAudio: Boolean,
-        isPlaylist: Boolean
+        isPlaylist: Boolean,
+        thumbnailUrl: String? = null
     ) {
         activeUrl = url
         activeQuality = quality
         activeTitle = title
         activeIsAudio = isAudio
         activeIsPlaylist = isPlaylist
+        activeThumbnailUrl = thumbnailUrl
 
         val urlHash = kotlin.math.abs(activeUrl.hashCode()).toString(16)
         activeTaskId = "dl_$urlHash"
@@ -405,7 +418,8 @@ class DownloadForegroundService : Service() {
                 progressPercent = 0f,
                 currentTitle = activeTitle,
                 totalItems = if (activeIsPlaylist) 0 else 1,
-                isAudio = activeIsAudio
+                isAudio = activeIsAudio,
+                thumbnailUrl = activeThumbnailUrl
             )
         )
 
@@ -422,7 +436,8 @@ class DownloadForegroundService : Service() {
                 quality = nextTask.quality,
                 title = nextTask.title,
                 isAudio = nextTask.isAudio,
-                isPlaylist = nextTask.isPlaylist
+                isPlaylist = nextTask.isPlaylist,
+                thumbnailUrl = nextTask.thumbnailUrl
             )
         } else {
             getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID)

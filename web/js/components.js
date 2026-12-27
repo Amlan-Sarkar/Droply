@@ -247,69 +247,6 @@ const Components = {
     return card;
   },
 
-  // Render Live Disk File Card (Library -> Files on Disk view)
-  renderDiskFileItem(item) {
-    const card = document.createElement('div');
-    card.className = 'history-card disk-file-card';
-
-    const name = String(item.name || 'Media File');
-    const folder = String(item.folder || '');
-    const ext = String(item.ext || '').toUpperCase() || 'FILE';
-    const isAudio = item.kind === 'audio';
-    const platform = item.platform ? String(item.platform) : '';
-    const sizeStr = this.formatBytes(item.size_bytes || 0);
-    const dateStr = item.modified_ms ? new Date(item.modified_ms).toLocaleDateString() : '';
-    const filePath = String(item.path || '');
-
-    let thumbSrc = item.thumbnail ? String(item.thumbnail) : '';
-    if (thumbSrc.startsWith('//')) thumbSrc = 'https:' + thumbSrc;
-    if (thumbSrc.includes('hdslb.com') || thumbSrc.includes('bilibili.com')) {
-      thumbSrc = `/api/proxy/thumbnail?url=${encodeURIComponent(thumbSrc)}`;
-    }
-    const fallbackGlyph = platform ? this.getPlatformIcon(platform) : (isAudio ? '🎵' : '🎬');
-
-    const safeThumb = this.escapeAttr(thumbSrc);
-    const safeRawThumb = this.escapeAttr(item.thumbnail || '');
-    const safeName = this.escapeHtml(name);
-    const safeNameAttr = this.escapeAttr(name);
-    const safeFolder = this.escapeHtml(folder);
-    const safePlatform = this.escapeHtml(platform);
-    const safeExt = this.escapeHtml(ext);
-    const safeSize = this.escapeHtml(sizeStr);
-    const safeDate = this.escapeHtml(dateStr);
-    const safePath = this.escapeAttr(filePath);
-
-    card.innerHTML = `
-      <div class="history-thumb-box disk-file-icon-box">
-        ${thumbSrc
-          ? `<img class="history-thumb" referrerpolicy="no-referrer" src="${safeThumb}" alt="thumb" onerror="if(!this.src.includes('/api/proxy/thumbnail') && '${safeRawThumb}'){this.src='/api/proxy/thumbnail?url=' + encodeURIComponent('${safeRawThumb}');}else{this.style.display='none';const fb=this.parentElement.querySelector('.history-thumb-fallback');if(fb)fb.style.display='flex';}" /><div class="history-thumb-fallback" style="display:none;">${fallbackGlyph}</div>`
-          : `<div class="history-thumb-fallback disk-kind-glyph ${isAudio ? 'audio' : 'video'}">${fallbackGlyph}</div>`}
-      </div>
-      <div class="history-info">
-        <div class="history-filename" title="${safeNameAttr}">${safeName}</div>
-        <div class="history-meta-sub">
-          ${safePlatform ? `<span class="history-platform-badge">${safePlatform}</span>` : ''}
-          <span class="droply-tag-pill ${isAudio ? 'audio' : 'video'}">${isAudio ? 'AUDIO' : 'VIDEO'}</span>
-          <span class="history-format-pill">${safeExt}</span>
-          <span>${safeSize}</span>
-          ${folder ? `<span class="disk-folder-pill">📁 ${safeFolder}</span>` : ''}
-          ${safeDate ? `<span>${safeDate}</span>` : ''}
-        </div>
-      </div>
-      <div class="history-actions">
-        <button class="btn-droply-open" data-action="open-file" data-path="${safePath}" title="Open file">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
-          <span>Open</span>
-        </button>
-        <button class="icon-btn-trash" data-action="delete-disk-file" data-path="${safePath}" data-name="${safeNameAttr}" title="Delete from disk">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-        </button>
-      </div>
-    `;
-
-    return card;
-  },
-
   _getQueueItemActions(task) {
     if (task.status === 'downloading' || task.status === 'processing') {
       return `
@@ -521,69 +458,6 @@ const Components = {
         ` : ''}
         <button class="icon-btn-trash" data-action="delete-hist" data-id="${safeId}" title="Remove record">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-        </button>
-      </div>
-    `;
-
-    return card;
-  },
-
-  // Render Live Disk File Card (Library -> Files on Disk view)
-  renderDiskFileItem(item) {
-    const card = document.createElement('div');
-    card.className = 'history-card disk-file-card';
-
-    const name = String(item.name || 'Media File');
-    const folder = String(item.folder || '');
-    const ext = String(item.ext || '').toUpperCase() || 'FILE';
-    const isAudio = item.kind === 'audio';
-    const platform = item.platform ? String(item.platform) : '';
-    const sizeStr = this.formatBytes(item.size_bytes || 0);
-    const dateStr = item.modified_ms ? new Date(item.modified_ms).toLocaleDateString() : '';
-    const filePath = String(item.path || '');
-
-    let thumbSrc = item.thumbnail ? String(item.thumbnail) : '';
-    if (thumbSrc.startsWith('//')) thumbSrc = 'https:' + thumbSrc;
-    if (thumbSrc.includes('hdslb.com') || thumbSrc.includes('bilibili.com')) {
-      thumbSrc = `/api/proxy/thumbnail?url=${encodeURIComponent(thumbSrc)}`;
-    }
-    const fallbackGlyph = platform ? this.getPlatformIcon(platform) : (isAudio ? '🎵' : '🎬');
-
-    const safeThumb = this.escapeAttr(thumbSrc);
-    const safeRawThumb = this.escapeAttr(item.thumbnail || '');
-    const safeName = this.escapeHtml(name);
-    const safeNameAttr = this.escapeAttr(name);
-    const safeFolder = this.escapeHtml(folder);
-    const safePlatform = this.escapeHtml(platform);
-    const safeExt = this.escapeHtml(ext);
-    const safeSize = this.escapeHtml(sizeStr);
-    const safeDate = this.escapeHtml(dateStr);
-    const safePath = this.escapeAttr(filePath);
-
-    card.innerHTML = `
-      <div class="history-thumb-box disk-file-icon-box">
-        ${thumbSrc
-          ? `<img class="history-thumb" referrerpolicy="no-referrer" src="${safeThumb}" alt="thumb" onerror="if(!this.src.includes('/api/proxy/thumbnail') && '${safeRawThumb}'){this.src='/api/proxy/thumbnail?url=' + encodeURIComponent('${safeRawThumb}');}else{this.style.display='none';const fb=this.parentElement.querySelector('.history-thumb-fallback');if(fb)fb.style.display='flex';}" /><div class="history-thumb-fallback" style="display:none;">${fallbackGlyph}</div>`
-          : `<div class="history-thumb-fallback disk-kind-glyph ${isAudio ? 'audio' : 'video'}">${fallbackGlyph}</div>`}
-      </div>
-      <div class="history-info">
-        <div class="history-filename" title="${safeNameAttr}">${safeName}</div>
-        <div class="history-meta-sub">
-          ${safePlatform ? `<span class="history-platform-badge">${safePlatform}</span>` : ''}
-          <span class="droply-tag-pill ${isAudio ? 'audio' : 'video'}">${isAudio ? 'AUDIO' : 'VIDEO'}</span>
-          <span class="history-format-pill">${safeExt}</span>
-          <span>${safeSize}</span>
-          ${folder ? `<span class="disk-folder-pill">📁 ${safeFolder}</span>` : ''}
-          ${safeDate ? `<span>${safeDate}</span>` : ''}
-        </div>
-      </div>
-      <div class="history-actions">
-        <button class="btn-droply-open" data-action="open-file" data-path="${safePath}" title="Open file">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
-          <span>Open</span>
-        </button>
-        <button class="icon-btn-trash" data-action="delete-disk-file" data-path="${safePath}" data-name="${safeNameAttr}" title="Delete from disk">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
         </button>
       </div>
     `;
@@ -875,15 +749,17 @@ const Components = {
   },
 
   // Render Live Disk File Card (Library -> Files on Disk view)
-  renderDiskFileItem(item) {
+  renderDiskFileItem(item, isSelected = false) {
     const card = document.createElement('div');
-    card.className = 'history-card disk-file-card';
+    card.className = `history-card disk-file-card${isSelected ? ' selected' : ''}`;
 
     const name = String(item.name || 'Media File');
     const folder = String(item.folder || '');
     const ext = String(item.ext || '').toUpperCase() || 'FILE';
     const isAudio = item.kind === 'audio';
     const platform = item.platform ? String(item.platform) : '';
+    const durationStr = item.duration_str ? String(item.duration_str) : '';
+    const formatLabel = item.format_label ? String(item.format_label) : '';
     const sizeStr = this.formatBytes(item.size_bytes || 0);
     const dateStr = item.modified_ms ? new Date(item.modified_ms).toLocaleDateString() : '';
     const filePath = String(item.path || '');
@@ -902,11 +778,14 @@ const Components = {
     const safeFolder = this.escapeHtml(folder);
     const safePlatform = this.escapeHtml(platform);
     const safeExt = this.escapeHtml(ext);
+    const safeDuration = this.escapeHtml(durationStr);
+    const safeFormatLabel = this.escapeHtml(formatLabel);
     const safeSize = this.escapeHtml(sizeStr);
     const safeDate = this.escapeHtml(dateStr);
     const safePath = this.escapeAttr(filePath);
 
     card.innerHTML = `
+      <input type="checkbox" class="disk-select-cb" data-path="${safePath}" ${isSelected ? 'checked' : ''} title="Select file" />
       <div class="history-thumb-box disk-file-icon-box">
         ${thumbSrc
           ? `<img class="history-thumb" referrerpolicy="no-referrer" src="${safeThumb}" alt="thumb" onerror="if(!this.src.includes('/api/proxy/thumbnail') && '${safeRawThumb}'){this.src='/api/proxy/thumbnail?url=' + encodeURIComponent('${safeRawThumb}');}else{this.style.display='none';const fb=this.parentElement.querySelector('.history-thumb-fallback');if(fb)fb.style.display='flex';}" /><div class="history-thumb-fallback" style="display:none;">${fallbackGlyph}</div>`
@@ -918,6 +797,8 @@ const Components = {
           ${safePlatform ? `<span class="history-platform-badge">${safePlatform}</span>` : ''}
           <span class="droply-tag-pill ${isAudio ? 'audio' : 'video'}">${isAudio ? 'AUDIO' : 'VIDEO'}</span>
           <span class="history-format-pill">${safeExt}</span>
+          ${safeFormatLabel ? `<span>${safeFormatLabel}</span>` : ''}
+          ${safeDuration ? `<span class="disk-duration-pill">⏱ ${safeDuration}</span>` : ''}
           <span>${safeSize}</span>
           ${folder ? `<span class="disk-folder-pill">📁 ${safeFolder}</span>` : ''}
           ${safeDate ? `<span>${safeDate}</span>` : ''}

@@ -35,6 +35,7 @@ data class DroplySettings(
     val themeMode: DroplyThemeMode = DroplyThemeMode.MIDNIGHT,
     val engineChannel: String = "stable", // "stable" or "nightly"
     val embedMetadata: Boolean = true,
+    val sponsorblockRemove: Boolean = false,
     val downloadSubtitles: Boolean = false,
     val subtitleLangs: String = "en",
     val cookiesReady: Boolean = false,
@@ -54,6 +55,7 @@ object DroplyPreferences {
     private const val KEY_THEME = "theme_mode"
     private const val KEY_ENGINE_CHANNEL = "engine_channel"
     private const val KEY_EMBED_METADATA = "embed_metadata"
+    private const val KEY_SPONSORBLOCK_REMOVE = "sponsorblock_remove"
     private const val KEY_DOWNLOAD_SUBTITLES = "download_subtitles"
     private const val KEY_SUBTITLE_LANGS = "subtitle_langs"
     private const val KEY_LOCATION_MODE = "download_location_mode"
@@ -95,6 +97,7 @@ object DroplyPreferences {
                 if (it.equals("nightly", ignoreCase = true)) "nightly" else "stable"
             } ?: "stable",
             embedMetadata = p.getBoolean(KEY_EMBED_METADATA, true),
+            sponsorblockRemove = p.getBoolean(KEY_SPONSORBLOCK_REMOVE, false),
             downloadSubtitles = p.getBoolean(KEY_DOWNLOAD_SUBTITLES, false),
             subtitleLangs = p.getString(KEY_SUBTITLE_LANGS, "en")?.takeIf { it.isNotBlank() } ?: "en",
             cookiesReady = cookieFile.exists() && cookieFile.length() > 0L,
@@ -117,6 +120,11 @@ object DroplyPreferences {
 
     fun setEmbedMetadata(context: Context, enabled: Boolean) {
         ensurePrefs(context).edit().putBoolean(KEY_EMBED_METADATA, enabled).apply()
+        reload(context)
+    }
+
+    fun setSponsorblockRemove(context: Context, enabled: Boolean) {
+        ensurePrefs(context).edit().putBoolean(KEY_SPONSORBLOCK_REMOVE, enabled).apply()
         reload(context)
     }
 

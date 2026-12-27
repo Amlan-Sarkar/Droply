@@ -301,6 +301,13 @@ class DroplyAPI {
     });
   }
 
+  async deleteLibraryFilesBulk(paths) {
+    return this.request('/api/library/files/delete', {
+      method: 'POST',
+      body: JSON.stringify({ paths })
+    });
+  }
+
   async openFolder(path = null) {
     return this.request('/api/open-folder', {
       method: 'POST',

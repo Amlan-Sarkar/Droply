@@ -160,7 +160,8 @@ class MainViewModel(
             quality = selectedQuality,
             title = if (isSubset) "${meta.title} ($selectedCount items)" else meta.title,
             isAudio = isAudio,
-            isPlaylist = if (isSubset) false else meta.isPlaylist
+            isPlaylist = if (isSubset) false else meta.isPlaylist,
+            thumbnailUrl = meta.thumbnail
         )
 
         val toastMsg = if (isBusy) {
@@ -187,6 +188,7 @@ class MainViewModel(
     fun setThemeMode(context: Context, mode: DroplyThemeMode) = DroplyPreferences.setThemeMode(context, mode)
     fun setEngineChannel(context: Context, channel: String) = DroplyPreferences.setEngineChannel(context, channel)
     fun setEmbedMetadata(context: Context, enabled: Boolean) = DroplyPreferences.setEmbedMetadata(context, enabled)
+    fun setSponsorblockRemove(context: Context, enabled: Boolean) = DroplyPreferences.setSponsorblockRemove(context, enabled)
     fun setDownloadSubtitles(context: Context, enabled: Boolean) = DroplyPreferences.setDownloadSubtitles(context, enabled)
     fun setSubtitleLangs(context: Context, langs: String) = DroplyPreferences.setSubtitleLangs(context, langs)
     fun setDownloadLocationMode(context: Context, mode: DownloadLocationMode) =

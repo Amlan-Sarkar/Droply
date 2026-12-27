@@ -513,6 +513,7 @@ class QueueManager:
                 download_kwargs["cookie_file"] = temp_cookie_path
                 download_kwargs["chosen_stem"] = task.output_stem
                 download_kwargs["on_stem_assigned"] = on_stem_assigned
+                download_kwargs["sponsorblock_remove"] = bool(settings_manager.get("sponsorblock_remove", False))
 
             res = provider.download(**download_kwargs)
 
@@ -536,6 +537,7 @@ class QueueManager:
                 "file_size": task.file_size,
                 "file_size_str": task.file_size_str,
                 "format_label": task.format_label,
+                "duration_str": res.get("duration_str", ""),
                 "is_audio": task.is_audio,
                 "thumbnail": task.thumbnail,
                 "status": "completed",

@@ -15,10 +15,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.droply.app.data.models.DownloadTaskProgress
 import com.droply.app.data.models.QueuedDownloadTask
 import com.droply.app.data.models.TaskStatus
@@ -92,6 +94,17 @@ fun DownloadsSheet(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            if (!task.thumbnailUrl.isNullOrBlank()) {
+                                AsyncImage(
+                                    model = task.thumbnailUrl,
+                                    contentDescription = task.currentTitle,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(width = 48.dp, height = 34.dp)
+                                        .clip(RoundedCornerShape(6.dp))
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                            }
                             Text(
                                 task.currentTitle.ifBlank { "Active Download" },
                                 fontSize = 14.sp,
@@ -443,23 +456,34 @@ fun DownloadsSheet(
                                         isAudio -> colors.accentContainer
                                         else -> colors.accentPrimary.copy(alpha = 0.14f)
                                     },
-                                    modifier = Modifier.size(36.dp)
+                                    modifier = Modifier.size(width = 48.dp, height = 36.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = when {
-                                                !isCompleted -> Icons.Default.Warning
-                                                isAudio -> Icons.Default.Audiotrack
-                                                else -> Icons.Default.PlayArrow
-                                            },
-                                            contentDescription = if (isAudio) "Audio" else "Video",
-                                            tint = when {
-                                                !isCompleted -> colors.statusError
-                                                isAudio -> colors.accentLight
-                                                else -> colors.accentPrimary
-                                            },
-                                            modifier = Modifier.size(18.dp)
-                                        )
+                                        if (!historyItem.thumbnailUrl.isNullOrBlank()) {
+                                            AsyncImage(
+                                                model = historyItem.thumbnailUrl,
+                                                contentDescription = historyItem.currentTitle,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .clip(RoundedCornerShape(8.dp))
+                                            )
+                                        } else {
+                                            Icon(
+                                                imageVector = when {
+                                                    !isCompleted -> Icons.Default.Warning
+                                                    isAudio -> Icons.Default.Audiotrack
+                                                    else -> Icons.Default.PlayArrow
+                                                },
+                                                contentDescription = if (isAudio) "Audio" else "Video",
+                                                tint = when {
+                                                    !isCompleted -> colors.statusError
+                                                    isAudio -> colors.accentLight
+                                                    else -> colors.accentPrimary
+                                                },
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
                                     }
                                 }
 

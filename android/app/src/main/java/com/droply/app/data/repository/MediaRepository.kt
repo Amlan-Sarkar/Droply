@@ -19,7 +19,8 @@ interface MediaRepository {
         quality: String,
         title: String,
         isAudio: Boolean,
-        isPlaylist: Boolean
+        isPlaylist: Boolean,
+        thumbnailUrl: String? = null
     )
     fun pauseDownload(context: Context)
     fun resumeDownload(context: Context)
@@ -51,7 +52,8 @@ class DefaultMediaRepository : MediaRepository {
         quality: String,
         title: String,
         isAudio: Boolean,
-        isPlaylist: Boolean
+        isPlaylist: Boolean,
+        thumbnailUrl: String?
     ) {
         DownloadForegroundService.startDownload(
             context = context,
@@ -59,7 +61,8 @@ class DefaultMediaRepository : MediaRepository {
             quality = quality,
             title = title,
             isAudio = isAudio,
-            isPlaylist = isPlaylist
+            isPlaylist = isPlaylist,
+            thumbnailUrl = thumbnailUrl
         )
     }
 
