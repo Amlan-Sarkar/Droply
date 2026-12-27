@@ -71,14 +71,14 @@ def main():
 
 ---
 
-### 🤖 Android (Experimental — Native Kotlin + Jetpack Compose)
+### 🤖 Android (Native Kotlin + Jetpack Compose)
 
 | Platform | Package | Direct Link |
 | :--- | :--- | :--- |
 | 🤖 **Android 7.0+ (ARM64 / ARMv7)** | Signed Release APK | {android_link} |
 
 > [!NOTE]
-> **Android Experimental Preview:** Rebuilt on native Jetpack Compose + `youtubedl-android` (`yt-dlp` + embedded FFmpeg NDK) with background foreground downloads, selectable storage (**Media Library**, `Downloads/Droply`, or custom SAF folders), SAF `cookies.txt` import, SponsorBlock, multi-codec audio, and switchable Droply themes. Please report any device-specific issues!{checksums_block}
+> **Android Native Edition:** Built in Kotlin + Jetpack Compose with `youtubedl-android` (`yt-dlp` + embedded FFmpeg NDK) featuring background foreground downloads, selectable storage (**Media Library**, `Downloads/Droply`, or custom SAF folders), SAF `cookies.txt` import, SponsorBlock, multi-codec audio, and switchable Droply themes.{checksums_block}
 """
     output_path = "release_body.md"
     with open(output_path, "w", encoding="utf-8") as f:

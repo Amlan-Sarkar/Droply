@@ -11,7 +11,7 @@ All notable changes to Droply will be documented in this file.
   - Added optional **SponsorBlock** toggle (`Skip Sponsor Segments`) for YouTube downloads.
   - Removed subtitle download/embedding toggles and options across Windows and Android to avoid YouTube caption endpoint (`HTTP 429`) rate-limiting and keep downloads fast and reliable.
   - Enriched **Library & History → Files on Disk** cards with duration badges (`MP4`/`M4A`/`WAV`/history metadata) and quality labels, plus checkboxes and traversal-safe **Bulk Delete** (`POST /api/library/files/delete`).
-- **Android Native Enhancements (Experimental):**
+- **Android Native Enhancements:**
   - Added **Thumbnails in Downloads Sheet** on active and recent download cards via Coil (`AsyncImage`).
   - Added **Skip Sponsor Segments (SponsorBlock)** toggle in Android Settings.
 - **Release Security & Integrity:**

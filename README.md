@@ -4,14 +4,14 @@
 
 ## Your media. Your quality. Your library
 
-*A local-first video, audio, and social media downloader for Windows, with an experimental Android edition.*
+*A local-first video, audio, and social media downloader for Windows and Android.*
 
 *Download Videos, Reels, Shorts, playlists, albums, and audio from YouTube, Instagram, TikTok, Facebook, Reddit, X, Bilibili, and 1,000+ supported media sites at full quality — with live progress and speed tracking.*
 
 [![Latest Release](https://img.shields.io/badge/Release-v1.4.6-6366f1.svg?style=flat-square)](https://github.com/Amlan-Sarkar/Droply/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-00d2ff.svg?style=flat-square)](LICENSE)
 [![Platform: Windows](https://img.shields.io/badge/Windows-10%20%7C%2011%20(Stable)-0078d4.svg?style=flat-square&logo=windows)](https://github.com/Amlan-Sarkar/Droply/releases)
-[![Platform: Android](https://img.shields.io/badge/Android-Experimental-f59e0b.svg?style=flat-square&logo=android)](https://github.com/Amlan-Sarkar/Droply/releases)
+[![Platform: Android](https://img.shields.io/badge/Android-7.0%2B%20(Stable)-3ddc84.svg?style=flat-square&logo=android)](https://github.com/Amlan-Sarkar/Droply/releases)
 [![Execution: 100% Local](https://img.shields.io/badge/Privacy-100%25%20Local-10b981.svg?style=flat-square)](https://github.com/Amlan-Sarkar/Droply)
 
 [**Get Droply**](#get-droply) · [**Explore Features**](#built-for-your-downloads) · [**Supported Sources**](#where-droply-works) · [**How to Use**](#using-droply)
@@ -180,9 +180,9 @@ Droply provides pre-compiled packages for Windows and Android. Development tools
 
 ---
 
-### 🤖 Android — Experimental
+### 🤖 Android — Native Edition (Stable)
 
-*A native Android edition rebuilt in Kotlin + Jetpack Compose with `youtubedl-android`, provided for testing and community feedback.*
+*A native Android edition rebuilt in Kotlin + Jetpack Compose with `youtubedl-android`, bringing Droply's local-first download workflow cleanly to mobile.*
 
 | Package | Supported Architectures | Direct Package | Releases |
 | :--- | :--- | :--- | :--- |
@@ -206,7 +206,7 @@ Droply provides pre-compiled packages for Windows and Android. Development tools
 | **Current capabilities** | Adaptive resolutions (up to 4K / 1440p / 1080p), 4 audio codecs (`MP3`, `M4A`, `OPUS`, `WAV`), metadata tags, SponsorBlock toggle, downloads-sheet thumbnails, selectable download location, and SAF `cookies.txt` auth |
 | **Storage location** | **Media Library** (`Movies/Droply` & `Music/Droply` default), **Downloads/Droply**, or any **Custom SAF folder** |
 | **Preferences storage** | Persistent native Android `SharedPreferences` |
-| **Status** | Experimental native rewrite (`ci` automated build) |
+| **Status** | Stable native Kotlin + Jetpack Compose edition (`CI` signed build) |
 
 > [!NOTE]
 > **Android Storage & Playback:**

@@ -98,7 +98,7 @@ jobs:
             Droply-Setup.exe
             Droply-Windows-x64.zip
 
-  # ---------------- 2. ANDROID STANDALONE APK BUILD (EXPERIMENTAL) ----------------
+  # ---------------- 2. ANDROID STANDALONE APK BUILD (NATIVE) ----------------
   build-android:
     name: Build Android (APK)
     runs-on: ubuntu-latest
