@@ -15,5 +15,8 @@ data class MainUiState(
     val showSettingsSheet: Boolean = false,
     val showUpdateDialog: Boolean = false,
     val updateInfo: AppUpdateInfo? = null,
-    val isCheckingUpdate: Boolean = false
+    val isCheckingUpdate: Boolean = false,
+    val isDownloadingApk: Boolean = false,
+    val apkDownloadPercent: Int = 0,
+    val apkDownloadError: String? = null
 )

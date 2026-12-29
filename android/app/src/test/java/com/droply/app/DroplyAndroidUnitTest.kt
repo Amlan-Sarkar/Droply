@@ -52,6 +52,10 @@ class DroplyAndroidUnitTest {
         assertTrue(UpdateManager.isVersionNewer("1.4.5", "1.4.4"))
         assertFalse(UpdateManager.isVersionNewer("1.4.4", "1.4.4"))
         assertFalse(UpdateManager.isVersionNewer("1.4.3", "1.4.4"))
+        assertTrue(UpdateManager.isTrustedUpdateUrl("https://github.com/Amlan-Sarkar/Droply/releases/download/v1.4.7/Droply-Android.apk"))
+        assertTrue(UpdateManager.isTrustedUpdateUrl("https://objects.githubusercontent.com/some/path.apk"))
+        assertFalse(UpdateManager.isTrustedUpdateUrl("http://github.com/Amlan-Sarkar/Droply/Droply-Android.apk"))
+        assertFalse(UpdateManager.isTrustedUpdateUrl("https://evil.example.com/fake.apk"))
     }
 
     @Test

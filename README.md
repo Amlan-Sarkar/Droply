@@ -8,7 +8,7 @@
 
 *Download Videos, Reels, Shorts, playlists, albums, and audio from YouTube, Instagram, TikTok, Facebook, Reddit, X, Bilibili, and 1,000+ supported media sites at full quality — with live progress and speed tracking.*
 
-[![Latest Release](https://img.shields.io/badge/Release-v1.4.6-6366f1.svg?style=flat-square)](https://github.com/Amlan-Sarkar/Droply/releases)
+[![Latest Release](https://img.shields.io/badge/Release-v1.4.7-6366f1.svg?style=flat-square)](https://github.com/Amlan-Sarkar/Droply/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-00d2ff.svg?style=flat-square)](LICENSE)
 [![Platform: Windows](https://img.shields.io/badge/Windows-10%20%7C%2011%20(Stable)-0078d4.svg?style=flat-square&logo=windows)](https://github.com/Amlan-Sarkar/Droply/releases)
 [![Platform: Android](https://img.shields.io/badge/Android-7.0%2B%20(Stable)-3ddc84.svg?style=flat-square&logo=android)](https://github.com/Amlan-Sarkar/Droply/releases)
@@ -72,9 +72,9 @@ A breathing local services indicator also displays real-time engine connectivity
 </td>
 <td width="50%" valign="top">
 
-### 📥 Batch Queue & Clipboard Detection
+### 📥 Batch Queue, Clipboard & Drag-and-Drop
 
-Add multiple URLs on separate lines or separated by commas, or one-click analyze links detected from your clipboard when switching back to Droply.
+Add multiple URLs on separate lines or separated by commas, drag a link straight from your browser onto the Droply window, or one-click analyze links detected from your clipboard.
 
 Droply parses valid links, applies global presets, and processes queues concurrently.
 
@@ -126,10 +126,10 @@ Smart error detection identifies country-level ISP blocks and geo-restrictions, 
 
 ### More built in
 
-- **In-app updates:** Check for new Droply releases and view release notes directly inside the application.
+- **In-app updates:** Check for new Droply releases and install updates directly inside the application on both Windows and Android.
 - **Engine channels & maintenance:** Switch between **Stable** and **Nightly** yt-dlp channels and update the core engine + Deno runtime inside the app.
 - **403 / Extractor Auto-Retry:** Automatically refreshes outdated yt-dlp extractors on HTTP 403 / signature errors and retries downloads seamlessly.
-- **Close to System Tray:** Optionally hide Droply to the Windows notification area so queued playlists keep downloading in the background.
+- **Close to System Tray:** Optionally hide Droply to the Windows notification area with live progress tooltips and completion balloon alerts while queued playlists finish in the background.
 - **SponsorBlock:** Optional YouTube sponsor-segment removal (`--sponsorblock-remove`) to skip sponsor reads and self-promos cleanly.
 - **Flexible download settings:** Customize default download directory, filename presets, quality/audio presets, metadata embedding, themes (**Neon Midnight**, **OLED Pure Black**, **Cyberpunk Cyan**), and concurrent download limits.
 - **SHA-256 release verification:** Every GitHub Release publishes `SHA256SUMS.txt` alongside Windows and Android packages so downloads can be verified cleanly.
@@ -147,10 +147,10 @@ Droply provides pre-compiled packages for Windows and Android. Development tools
 
 *The primary Droply experience, powered by the full Windows download engine.*
 
-| Package | Format | Download (v1.4.6) | Latest Mirror |
+| Package | Format | Download (v1.4.7) | Latest Mirror |
 | :--- | :--- | :--- | :--- |
-| **Droply Setup** *(Recommended)* | `.exe` Modern Installer | [**Download v1.4.6**](https://github.com/Amlan-Sarkar/Droply/releases/download/v1.4.6/Droply-Setup.exe) | [Latest Installer Mirror](https://github.com/Amlan-Sarkar/Droply/releases/latest/download/Droply-Setup.exe) |
-| **Droply Portable** | Standalone `.zip` | [**Download v1.4.6**](https://github.com/Amlan-Sarkar/Droply/releases/download/v1.4.6/Droply-Windows-x64.zip) | [Latest ZIP Mirror](https://github.com/Amlan-Sarkar/Droply/releases/latest/download/Droply-Windows-x64.zip) |
+| **Droply Setup** *(Recommended)* | `.exe` Modern Installer | [**Download v1.4.7**](https://github.com/Amlan-Sarkar/Droply/releases/download/v1.4.7/Droply-Setup.exe) | [Latest Installer Mirror](https://github.com/Amlan-Sarkar/Droply/releases/latest/download/Droply-Setup.exe) |
+| **Droply Portable** | Standalone `.zip` | [**Download v1.4.7**](https://github.com/Amlan-Sarkar/Droply/releases/download/v1.4.7/Droply-Windows-x64.zip) | [Latest ZIP Mirror](https://github.com/Amlan-Sarkar/Droply/releases/latest/download/Droply-Windows-x64.zip) |
 
 #### Install or launch
 
@@ -186,7 +186,7 @@ Droply provides pre-compiled packages for Windows and Android. Development tools
 
 | Package | Supported Architectures | Direct Package | Releases |
 | :--- | :--- | :--- | :--- |
-| **Droply for Android** | `arm64-v8a`, `armeabi-v7a` | [**Download APK (v1.4.6)**](https://github.com/Amlan-Sarkar/Droply/releases/download/v1.4.6/Droply-Android.apk) | [All Releases](https://github.com/Amlan-Sarkar/Droply/releases) |
+| **Droply for Android** | `arm64-v8a`, `armeabi-v7a` | [**Download APK (v1.4.7)**](https://github.com/Amlan-Sarkar/Droply/releases/download/v1.4.7/Droply-Android.apk) | [All Releases](https://github.com/Amlan-Sarkar/Droply/releases) |
 
 #### Installation
 
@@ -203,7 +203,7 @@ Droply provides pre-compiled packages for Windows and Android. Development tools
 | **Architectures** | `arm64-v8a`, `armeabi-v7a` |
 | **User interface** | Native Kotlin + Jetpack Compose (with Neon Midnight, OLED Pure Black, Cyberpunk Cyan themes) |
 | **Media engine** | `youtubedl-android` (`yt-dlp` + embedded FFmpeg NDK) |
-| **Current capabilities** | Adaptive resolutions (up to 4K / 1440p / 1080p), 4 audio codecs (`MP3`, `M4A`, `OPUS`, `WAV`), metadata tags, SponsorBlock toggle, downloads-sheet thumbnails, selectable download location, and SAF `cookies.txt` auth |
+| **Current capabilities** | Adaptive resolutions (up to 4K / 1440p / 1080p), 4 audio codecs (`MP3`, `M4A`, `OPUS`, `WAV`), metadata tags, SponsorBlock toggle, persisted downloads-sheet thumbnails, selectable download location, in-app APK updates, and SAF `cookies.txt` auth |
 | **Storage location** | **Media Library** (`Movies/Droply` & `Music/Droply` default), **Downloads/Droply**, or any **Custom SAF folder** |
 | **Preferences storage** | Persistent native Android `SharedPreferences` |
 | **Status** | Stable native Kotlin + Jetpack Compose edition (`CI` signed build) |

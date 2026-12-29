@@ -28,6 +28,7 @@ class DroplyApp {
     try { this.setupDownloader(); } catch (e) { console.error("Setup downloader error:", e); }
     try { this.setupQuickBar(); } catch (e) { console.error("Setup quick bar error:", e); }
     try { this.setupClipboardWatcher(); } catch (e) { console.error("Setup clipboard watcher error:", e); }
+    try { this.setupDragAndDrop(); } catch (e) { console.error("Setup drag and drop error:", e); }
     try { this.setupHistory(); } catch (e) { console.error("Setup history error:", e); }
     try { this.setupSettings(); } catch (e) { console.error("Setup settings error:", e); }
     try { this.setupUpdateSystem(); } catch (e) { console.error("Setup update system error:", e); }
@@ -157,6 +158,75 @@ class DroplyApp {
         <span class="btn-text">Analyze</span>
       `;
     }
+  }
+
+  // ================= DRAG & DROP URL =================
+  setupDragAndDrop() {
+    const overlay = document.getElementById('drop-url-overlay');
+    let dragDepth = 0;
+
+    const extractDroppedUrl = (dt) => {
+      if (!dt) return '';
+      const uriList = dt.getData('text/uri-list') || '';
+      const plain = dt.getData('text/plain') || '';
+      const rawLines = `${uriList}\n${plain}`
+        .split(/\r?\n/)
+        .map(l => l.trim())
+        .filter(l => l && !l.startsWith('#'));
+      for (const line of rawLines) {
+        const m = line.match(/https?:\/\/[^\s<>"']+/i);
+        if (m) return m[0];
+      }
+      return '';
+    };
+
+    const hasDroppableLink = (dt) => {
+      if (!dt || !dt.types) return false;
+      const types = Array.from(dt.types);
+      return types.includes('text/uri-list') || types.includes('text/plain');
+    };
+
+    document.addEventListener('dragenter', (e) => {
+      if (!hasDroppableLink(e.dataTransfer)) return;
+      e.preventDefault();
+      dragDepth++;
+      if (overlay) overlay.classList.add('active');
+    });
+
+    document.addEventListener('dragover', (e) => {
+      if (!hasDroppableLink(e.dataTransfer)) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+    });
+
+    document.addEventListener('dragleave', () => {
+      if (dragDepth > 0) dragDepth--;
+      if (dragDepth <= 0 && overlay) {
+        dragDepth = 0;
+        overlay.classList.remove('active');
+      }
+    });
+
+    document.addEventListener('drop', (e) => {
+      dragDepth = 0;
+      if (overlay) overlay.classList.remove('active');
+      const url = extractDroppedUrl(e.dataTransfer);
+      if (!url) return;
+
+      e.preventDefault();
+      if (this.currentTab !== 'single') {
+        this.switchTab('single');
+      }
+      const urlInput = document.getElementById('single-url-input');
+      const btnClear = document.getElementById('btn-clear');
+      if (urlInput) {
+        urlInput.value = url;
+        if (btnClear) btnClear.style.display = 'flex';
+        this.instantDetectPlatform(url);
+      }
+      Components.showToast('Link dropped — analyzing...', 'info');
+      this.analyzeInput(url);
+    });
   }
 
   // ================= UNIFIED DOWNLOADER =================

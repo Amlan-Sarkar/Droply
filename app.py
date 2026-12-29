@@ -266,6 +266,28 @@ class NativeSplashManager:
         self._stop_event.set()
 
 
+def format_tray_status_tooltip(tasks) -> str:
+    """Formats a concise Win32 tray tooltip (<=127 chars) from current queue tasks."""
+    if not tasks:
+        return "Droply — Local Media Downloader"
+    active = [t for t in tasks if getattr(t, "status", None) in ("downloading", "processing")]
+    queued = [t for t in tasks if getattr(t, "status", None) == "queued"]
+    paused = [t for t in tasks if getattr(t, "status", None) == "paused"]
+
+    if active:
+        avg_pct = sum(max(0.0, min(100.0, float(getattr(t, "percent", 0.0) or 0.0))) for t in active) / len(active)
+        label = f"Droply — {len(active)} downloading ({avg_pct:.0f}%)"
+        if queued:
+            label += f" • {len(queued)} queued"
+        return label[:127]
+    if queued:
+        return f"Droply — {len(queued)} queued"[:127]
+    if paused:
+        avg_pct = sum(max(0.0, min(100.0, float(getattr(t, "percent", 0.0) or 0.0))) for t in paused) / len(paused)
+        return f"Droply — {len(paused)} paused ({avg_pct:.0f}%)"[:127]
+    return "Droply — Local Media Downloader"
+
+
 def main():
     parser = argparse.ArgumentParser(description="Droply - Universal Local Media Downloader")
     parser.add_argument("--host", default="127.0.0.1", help="Host interface (default: 127.0.0.1)")
@@ -444,10 +466,13 @@ def main():
             WM_LBUTTONDBLCLK = 0x0203
             WM_RBUTTONUP = 0x0205
             NIM_ADD = 0x00000000
+            NIM_MODIFY = 0x00000001
             NIM_DELETE = 0x00000002
             NIF_MESSAGE = 0x00000001
             NIF_ICON = 0x00000002
             NIF_TIP = 0x00000004
+            NIF_INFO = 0x00000010
+            NIIF_INFO = 0x00000001
             MF_STRING = 0x00000000
             MF_SEPARATOR = 0x00000800
             TPM_RIGHTBUTTON = 0x0002
@@ -464,6 +489,7 @@ def main():
                 self._nid = None
                 self._thread = None
                 self._wndproc_ref = None
+                self._lock = threading.Lock()
                 self._started = False
 
             def start(self):
@@ -513,6 +539,12 @@ def main():
                             ("uCallbackMessage", wintypes.UINT),
                             ("hIcon", wintypes.HICON),
                             ("szTip", wintypes.WCHAR * 128),
+                            ("dwState", wintypes.DWORD),
+                            ("dwStateMask", wintypes.DWORD),
+                            ("szInfo", wintypes.WCHAR * 256),
+                            ("uTimeoutOrVersion", wintypes.UINT),
+                            ("szInfoTitle", wintypes.WCHAR * 64),
+                            ("dwInfoFlags", wintypes.DWORD),
                         ]
 
                     def wnd_proc(hwnd, msg, wparam, lparam):
@@ -586,19 +618,52 @@ def main():
                 except Exception as tray_err:
                     print(f"Tray initialization notice: {tray_err}")
 
+            def update_tooltip(self, tip: str):
+                with self._lock:
+                    if not self._nid or not self._hwnd or sys.platform != "win32":
+                        return
+                    try:
+                        import ctypes
+                        self._nid.uFlags = self.NIF_TIP
+                        self._nid.szTip = (tip or "Droply")[:127]
+                        ctypes.windll.shell32.Shell_NotifyIconW(self.NIM_MODIFY, ctypes.byref(self._nid))
+                    except Exception:
+                        pass
+
+            def show_balloon(self, title: str, message: str):
+                with self._lock:
+                    if not self._nid or not self._hwnd or sys.platform != "win32":
+                        return
+                    try:
+                        import ctypes
+                        self._nid.uFlags = self.NIF_INFO
+                        self._nid.szInfoTitle = (title or "Droply")[:63]
+                        self._nid.szInfo = (message or "")[:255]
+                        self._nid.dwInfoFlags = self.NIIF_INFO
+                        ctypes.windll.shell32.Shell_NotifyIconW(self.NIM_MODIFY, ctypes.byref(self._nid))
+                    except Exception:
+                        pass
+
             def stop(self):
                 try:
                     import ctypes
-                    if self._nid and sys.platform == "win32":
-                        ctypes.windll.shell32.Shell_NotifyIconW(self.NIM_DELETE, ctypes.byref(self._nid))
-                    if self._hwnd and sys.platform == "win32":
-                        ctypes.windll.user32.PostMessageW(self._hwnd, self.WM_DESTROY, 0, 0)
+                    with self._lock:
+                        if self._nid and sys.platform == "win32":
+                            ctypes.windll.shell32.Shell_NotifyIconW(self.NIM_DELETE, ctypes.byref(self._nid))
+                        if self._hwnd and sys.platform == "win32":
+                            ctypes.windll.user32.PostMessageW(self._hwnd, self.WM_DESTROY, 0, 0)
+                        self._nid = None
+                        self._hwnd = None
                 except Exception:
-                    pass
-                self._nid = None
-                self._hwnd = None
+                    self._nid = None
+                    self._hwnd = None
+
+        window_hidden_to_tray = False
+        tray_hide_tip_shown = False
 
         def _restore_window():
+            nonlocal window_hidden_to_tray
+            window_hidden_to_tray = False
             try:
                 if window is not None:
                     window.show()
@@ -617,15 +682,58 @@ def main():
             except Exception:
                 pass
 
+        tray_queue_listener = None
         if sys.platform == "win32" and window is not None:
             tray_controller = Win32TrayController(icon_path, _restore_window, _quit_from_tray)
             tray_controller.start()
 
+            last_tray_tip = [""]
+            last_tip_time = [0.0]
+
+            def _on_queue_tray_event(payload):
+                try:
+                    event_name = payload.get("event") if isinstance(payload, dict) else None
+                    if event_name not in ("task_progress", "task_updated", "task_completed", "task_failed", "task_cancelled", "task_added", "task_removed", "queue_cleared"):
+                        return
+                    from engine.queue_manager import queue_manager
+                    from engine.settings_manager import settings_manager
+
+                    now = time.time()
+                    if event_name != "task_progress" or (now - last_tip_time[0] >= 0.8):
+                        tip = format_tray_status_tooltip(queue_manager.get_all_tasks())
+                        if tip != last_tray_tip[0]:
+                            last_tray_tip[0] = tip
+                            last_tip_time[0] = now
+                            tray_controller.update_tooltip(tip)
+
+                    if event_name == "task_completed" and bool(settings_manager.get("notifications", True)):
+                        task_info = payload.get("task") or {}
+                        title = str(task_info.get("title") or "Media download")
+                        if window_hidden_to_tray:
+                            tray_controller.show_balloon("Download Complete", f"{title[:90]} finished cleanly.")
+                except Exception:
+                    pass
+
+            try:
+                from engine.queue_manager import queue_manager
+                tray_queue_listener = _on_queue_tray_event
+                queue_manager.add_listener(tray_queue_listener)
+            except Exception:
+                tray_queue_listener = None
+
             def _on_window_closing():
+                nonlocal window_hidden_to_tray, tray_hide_tip_shown
                 try:
                     from engine.settings_manager import settings_manager
                     if not explicit_quit and bool(settings_manager.get("minimize_to_tray", False)):
+                        window_hidden_to_tray = True
                         window.hide()
+                        if not tray_hide_tip_shown:
+                            tray_hide_tip_shown = True
+                            tray_controller.show_balloon(
+                                "Droply Minimized to Tray",
+                                "Downloads continue in the background. Right-click the tray icon to quit."
+                            )
                         return False
                 except Exception:
                     pass
@@ -639,6 +747,12 @@ def main():
             webview.start(on_window_ready, gui="edgechromium", icon=icon_path)
         except Exception:
             webview.start(on_window_ready, icon=icon_path)
+        if tray_queue_listener is not None:
+            try:
+                from engine.queue_manager import queue_manager
+                queue_manager.remove_listener(tray_queue_listener)
+            except Exception:
+                pass
         if tray_controller is not None:
             tray_controller.stop()
         splash.close()

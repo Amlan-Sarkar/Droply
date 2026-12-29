@@ -193,7 +193,12 @@ class DownloadForegroundService : Service() {
                     isCancelled = false
                     val current = DownloadTracker.activeTask.value
                     if (current != null) {
-                        DownloadTracker.updateProgress(current.copy(status = TaskStatus.DOWNLOADING))
+                        DownloadTracker.updateProgress(
+                            current.copy(
+                                status = TaskStatus.DOWNLOADING,
+                                speedFormatted = "Resuming..."
+                            )
+                        )
                     }
                     getSystemService(NotificationManager::class.java)?.notify(
                         NOTIFICATION_ID,
@@ -301,7 +306,8 @@ class DownloadForegroundService : Service() {
                 if (now - lastProgressEmitTime >= 250L || safeProgress >= 99.5f) {
                     lastProgressEmitTime = now
                     val etaText = if (eta > 0) "${eta}s remaining" else ""
-                    val speed = extractSpeed(line)
+                    val rawSpeed = extractSpeed(line)
+                    val speed = if (rawSpeed != "--") rawSpeed else if (safeProgress <= 0f) "Starting..." else "--"
                     val statusText = if (playlistTotal > 1) {
                         "Item $playlistCompleted of $playlistTotal • ${safeProgress.toInt()}% • $speed"
                     } else {
@@ -416,6 +422,7 @@ class DownloadForegroundService : Service() {
                 taskId = activeTaskId,
                 status = TaskStatus.DOWNLOADING,
                 progressPercent = 0f,
+                speedFormatted = "Connecting...",
                 currentTitle = activeTitle,
                 totalItems = if (activeIsPlaylist) 0 else 1,
                 isAudio = activeIsAudio,

@@ -4665,6 +4665,57 @@ input:checked + .toggle-slider:before {
   border-color: rgba(239, 68, 68, 0.25);
 }
 
+/* Drag & Drop URL Overlay */
+.drop-url-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 13, 20, 0.82);
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease;
+}
+
+.drop-url-overlay.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.drop-url-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 36px 48px;
+  border-radius: 18px;
+  border: 2px dashed var(--accent-primary, #6366f1);
+  background: rgba(20, 24, 36, 0.94);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  text-align: center;
+}
+
+.drop-url-card svg {
+  width: 40px;
+  height: 40px;
+  color: var(--accent-light, #a5b4fc);
+}
+
+.drop-url-card h3 {
+  margin: 0;
+  font-size: 18px;
+  color: var(--text-primary);
+}
+
+.drop-url-card p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
 
 
 

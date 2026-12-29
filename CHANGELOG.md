@@ -2,6 +2,17 @@
 
 All notable changes to Droply will be documented in this file.
 
+## [1.4.7]
+
+- **Windows Desktop Polish:**
+  - Added **Live System Tray Progress & Completion Balloons** (`Win32TrayController`): tray hover tooltips dynamically reflect active download counts and progress percentages, and hiding/minimizing to tray triggers native completion balloon notifications.
+  - Added **Drag-and-Drop URL Analysis**: drag any media link from a browser straight onto the Droply window to paste and analyze it immediately.
+- **Android Native Upgrades:**
+  - Added **In-App APK Self-Updater**: check for updates inside Android and download + launch the signed `.apk` installer directly with live progress (`UpdateManager` + `FileProvider`).
+  - Fixed Android update version detection (`BuildConfig.VERSION_NAME` instead of hardcoded version string).
+  - Fixed `DownloadTracker` persistence so `thumbnailUrl` (and `savedFilePath`) remain visible in **Downloads** across app restarts.
+  - Improved startup and resume feedback (`Connecting...`, `Starting...`, `Resuming...`) during initial `yt-dlp` extraction.
+
 ## [1.4.6]
 
 - **Windows Desktop Workflow & Controls:**

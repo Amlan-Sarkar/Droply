@@ -54,7 +54,9 @@ object DownloadTracker {
                     etaFormatted = obj.optString("etaFormatted", "--"),
                     completedItems = obj.optInt("completedItems", 0),
                     totalItems = obj.optInt("totalItems", 1),
-                    isAudio = obj.optBoolean("isAudio", false)
+                    savedFilePath = obj.optString("savedFilePath").takeIf { it.isNotBlank() },
+                    isAudio = obj.optBoolean("isAudio", false),
+                    thumbnailUrl = obj.optString("thumbnailUrl").takeIf { it.isNotBlank() }
                 )
             }
         } catch (e: Exception) {
@@ -80,7 +82,8 @@ object DownloadTracker {
                         savedFilePath = obj.optString("savedFilePath").takeIf { it.isNotBlank() },
                         errorMessage = obj.optString("errorMessage").takeIf { it.isNotBlank() },
                         isAudio = obj.optBoolean("isAudio", false),
-                        mimeType = obj.optString("mimeType").takeIf { it.isNotBlank() }
+                        mimeType = obj.optString("mimeType").takeIf { it.isNotBlank() },
+                        thumbnailUrl = obj.optString("thumbnailUrl").takeIf { it.isNotBlank() }
                     )
                 )
             }
@@ -104,6 +107,7 @@ object DownloadTracker {
                     item.errorMessage?.let { put("errorMessage", it) }
                     put("isAudio", item.isAudio)
                     item.mimeType?.let { put("mimeType", it) }
+                    item.thumbnailUrl?.let { put("thumbnailUrl", it) }
                 }
                 jsonArray.put(obj)
             }
@@ -135,6 +139,8 @@ object DownloadTracker {
                     put("completedItems", task.completedItems)
                     put("totalItems", task.totalItems)
                     put("isAudio", task.isAudio)
+                    task.savedFilePath?.let { put("savedFilePath", it) }
+                    task.thumbnailUrl?.let { put("thumbnailUrl", it) }
                 }
                 p?.edit()?.putString(KEY_ACTIVE_TASK, obj.toString())?.apply()
             } catch (e: Exception) {
@@ -168,6 +174,7 @@ object DownloadTracker {
                         title = obj.optString("title", "Media Download"),
                         isAudio = obj.optBoolean("isAudio", false),
                         isPlaylist = obj.optBoolean("isPlaylist", false),
+                        thumbnailUrl = obj.optString("thumbnailUrl").takeIf { it.isNotBlank() },
                         addedAt = obj.optLong("addedAt", System.currentTimeMillis())
                     )
                 )
@@ -190,6 +197,7 @@ object DownloadTracker {
                     put("title", item.title)
                     put("isAudio", item.isAudio)
                     put("isPlaylist", item.isPlaylist)
+                    item.thumbnailUrl?.let { put("thumbnailUrl", it) }
                     put("addedAt", item.addedAt)
                 }
                 jsonArray.put(obj)

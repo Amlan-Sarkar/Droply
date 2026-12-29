@@ -4,10 +4,14 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.util.Log
+import androidx.core.content.FileProvider
+import com.droply.app.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.BufferedReader
+import java.io.File
+import java.io.FileOutputStream
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
@@ -24,7 +28,8 @@ data class AppUpdateInfo(
 
 object UpdateManager {
     private const val TAG = "UpdateManager"
-    const val CURRENT_APP_VERSION = "1.4.5"
+    val CURRENT_APP_VERSION: String
+        get() = BuildConfig.VERSION_NAME
     private const val GITHUB_API_URL = "https://api.github.com/repos/Amlan-Sarkar/Droply/releases/latest"
     const val FALLBACK_RELEASE_URL = "https://github.com/Amlan-Sarkar/Droply/releases/latest"
 
@@ -89,6 +94,110 @@ object UpdateManager {
             context.startActivity(intent)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to launch browser download: ${e.message}")
+        }
+    }
+
+    internal fun isTrustedUpdateUrl(rawUrl: String): Boolean {
+        return try {
+            val parsed = URL(rawUrl.trim())
+            if (!parsed.protocol.equals("https", ignoreCase = true)) return false
+            val host = parsed.host.lowercase()
+            host == "github.com" ||
+                host == "objects.githubusercontent.com" ||
+                host == "release-assets.githubusercontent.com" ||
+                host.endsWith(".githubusercontent.com")
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    suspend fun downloadAndInstallApk(
+        context: Context,
+        apkUrl: String,
+        onProgress: (Int) -> Unit
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        if (!isTrustedUpdateUrl(apkUrl)) {
+            return@withContext Result.failure(IllegalArgumentException("Untrusted update download URL."))
+        }
+        try {
+            val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
+            val apkFile = File(updatesDir, "Droply-Update.apk")
+            if (apkFile.exists()) apkFile.delete()
+
+            var currentUrl = apkUrl
+            var connection: HttpURLConnection? = null
+            var redirects = 0
+            while (redirects < 6) {
+                if (!isTrustedUpdateUrl(currentUrl)) {
+                    return@withContext Result.failure(IllegalArgumentException("Redirected to untrusted host."))
+                }
+                val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                    instanceFollowRedirects = false
+                    connectTimeout = 15000
+                    readTimeout = 30000
+                    setRequestProperty("User-Agent", "Droply-Android-Client")
+                }
+                val code = conn.responseCode
+                if (code in 300..399) {
+                    val loc = conn.getHeaderField("Location")
+                    conn.disconnect()
+                    if (loc.isNullOrBlank()) break
+                    currentUrl = loc
+                    redirects++
+                    continue
+                }
+                connection = conn
+                break
+            }
+
+            val conn = connection ?: return@withContext Result.failure(Exception("Failed to reach update server."))
+            try {
+                if (conn.responseCode != HttpURLConnection.HTTP_OK) {
+                    return@withContext Result.failure(Exception("Download failed (HTTP ${conn.responseCode})"))
+                }
+                val totalBytes = conn.contentLengthLong
+                var downloaded = 0L
+                var lastPct = -1
+                conn.inputStream.use { input ->
+                    FileOutputStream(apkFile).use { output ->
+                        val buffer = ByteArray(16 * 1024)
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read <= 0) break
+                            output.write(buffer, 0, read)
+                            downloaded += read
+                            if (totalBytes > 0) {
+                                val pct = ((downloaded * 100L) / totalBytes).toInt().coerceIn(0, 100)
+                                if (pct != lastPct) {
+                                    lastPct = pct
+                                    onProgress(pct)
+                                }
+                            }
+                        }
+                    }
+                }
+                onProgress(100)
+            } finally {
+                conn.disconnect()
+            }
+
+            val contentUri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.provider",
+                apkFile
+            )
+            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(contentUri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            withContext(Dispatchers.Main) {
+                context.startActivity(installIntent)
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Log.e(TAG, "In-app APK update failed: ${e.message}", e)
+            Result.failure(e)
         }
     }
 

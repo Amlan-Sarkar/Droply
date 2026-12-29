@@ -276,9 +276,25 @@ class TestMilestoneAHardeningAndEngine(unittest.TestCase):
             "settings-autosave-status",
             "chk-lib-select-all",
             "btn-lib-bulk-delete",
+            "drop-url-overlay",
         ):
             self.assertIn(f'id="{element_id}"', resp.text)
         self.assertNotIn("setting-download-subtitles", resp.text)
+
+        from types import SimpleNamespace
+        from app import format_tray_status_tooltip
+        self.assertEqual(format_tray_status_tooltip([]), "Droply — Local Media Downloader")
+        self.assertEqual(
+            format_tray_status_tooltip([
+                SimpleNamespace(status="downloading", percent=64.4),
+                SimpleNamespace(status="queued", percent=0.0),
+            ]),
+            "Droply — 1 downloading (64%) • 1 queued",
+        )
+        self.assertEqual(
+            format_tray_status_tooltip([SimpleNamespace(status="paused", percent=45.0)]),
+            "Droply — 1 paused (45%)",
+        )
 
         dl_dir = Path(self.temp_dir) / "bulk_dl"
         dl_dir.mkdir(parents=True, exist_ok=True)

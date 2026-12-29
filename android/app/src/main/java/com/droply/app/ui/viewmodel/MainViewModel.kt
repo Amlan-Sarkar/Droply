@@ -20,6 +20,7 @@ import com.droply.app.data.repository.MediaRepository
 import com.droply.app.engine.ClassifiedEngineError
 import com.droply.app.engine.EngineErrorClassifier
 import com.droply.app.engine.StorageHelper
+import com.droply.app.engine.UpdateManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -271,6 +272,34 @@ class MainViewModel(
     }
 
     fun setUpdateDialogVisible(visible: Boolean) {
-        _uiState.update { it.copy(showUpdateDialog = visible) }
+        _uiState.update {
+            it.copy(
+                showUpdateDialog = visible,
+                apkDownloadError = if (!visible) null else it.apkDownloadError
+            )
+        }
+    }
+
+    fun downloadAndInstallApk(context: Context, apkUrl: String, onErrorToast: (String) -> Unit) {
+        if (_uiState.value.isDownloadingApk) return
+        _uiState.update {
+            it.copy(isDownloadingApk = true, apkDownloadPercent = 0, apkDownloadError = null)
+        }
+        viewModelScope.launch {
+            val result = UpdateManager.downloadAndInstallApk(context, apkUrl) { pct ->
+                _uiState.update { it.copy(apkDownloadPercent = pct) }
+            }
+            result.onSuccess {
+                _uiState.update {
+                    it.copy(isDownloadingApk = false, apkDownloadPercent = 100)
+                }
+            }.onFailure { err ->
+                val msg = err.message ?: "Failed to download APK update."
+                _uiState.update {
+                    it.copy(isDownloadingApk = false, apkDownloadError = msg)
+                }
+                onErrorToast(msg)
+            }
+        }
     }
 }

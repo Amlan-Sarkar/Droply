@@ -413,7 +413,15 @@ fun MainScreen(
     if (uiState.showUpdateDialog && uiState.updateInfo != null) {
         AppUpdateDialog(
             updateInfo = uiState.updateInfo!!,
+            isDownloadingApk = uiState.isDownloadingApk,
+            apkDownloadPercent = uiState.apkDownloadPercent,
+            apkDownloadError = uiState.apkDownloadError,
             onDismiss = { viewModel.setUpdateDialogVisible(false) },
+            onInstallApk = { apkUrl ->
+                viewModel.downloadAndInstallApk(context, apkUrl) { errMsg ->
+                    Toast.makeText(context, errMsg, Toast.LENGTH_LONG).show()
+                }
+            },
             onOpenDownloadLink = { url -> UpdateManager.openDownloadUrl(context, url) },
             onUpdateCoreEngine = {
                 Toast.makeText(context, "Syncing yt-dlp core...", Toast.LENGTH_SHORT).show()

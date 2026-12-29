@@ -10,11 +10,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -28,7 +30,11 @@ import com.droply.app.ui.theme.DroplyTheme
 @Composable
 fun AppUpdateDialog(
     updateInfo: AppUpdateInfo,
+    isDownloadingApk: Boolean = false,
+    apkDownloadPercent: Int = 0,
+    apkDownloadError: String? = null,
     onDismiss: () -> Unit,
+    onInstallApk: (String) -> Unit,
     onOpenDownloadLink: (String) -> Unit,
     onUpdateCoreEngine: () -> Unit,
     modifier: Modifier = Modifier
@@ -120,6 +126,32 @@ fun AppUpdateDialog(
                             }
                         }
                     }
+                    if (isDownloadingApk) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        LinearProgressIndicator(
+                            progress = { (apkDownloadPercent / 100f).coerceIn(0f, 1f) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(3.dp)),
+                            color = colors.accentPrimary,
+                            trackColor = colors.borderSubtle
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            "Downloading APK update... $apkDownloadPercent%",
+                            fontSize = 11.sp,
+                            color = colors.accentLight,
+                            fontWeight = FontWeight.Medium
+                        )
+                    } else if (!apkDownloadError.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            "Download error: $apkDownloadError",
+                            fontSize = 11.sp,
+                            color = colors.statusError
+                        )
+                    }
                 } else {
                     Text(
                         "You are running the newest release of Droply. You can also sync the embedded yt-dlp engine core for the latest platform fixes.",
@@ -131,13 +163,30 @@ fun AppUpdateDialog(
         },
         confirmButton = {
             if (updateInfo.isUpdateAvailable) {
-                Button(
-                    onClick = { onOpenDownloadLink(targetDownloadUrl) },
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accentPrimary)
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Download APK", color = Color.White, fontWeight = FontWeight.Bold)
+                val apkDirect = updateInfo.apkDownloadUrl
+                if (!apkDirect.isNullOrBlank()) {
+                    Button(
+                        onClick = { onInstallApk(apkDirect) },
+                        enabled = !isDownloadingApk,
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.accentPrimary)
+                    ) {
+                        Icon(Icons.Default.Download, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            if (isDownloadingApk) "Downloading $apkDownloadPercent%" else "Install Update",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                } else {
+                    Button(
+                        onClick = { onOpenDownloadLink(targetDownloadUrl) },
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.accentPrimary)
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Download APK", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
                 }
             } else {
                 Button(
@@ -149,8 +198,15 @@ fun AppUpdateDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Close", color = colors.textSecondary)
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (updateInfo.isUpdateAvailable && !updateInfo.apkDownloadUrl.isNullOrBlank()) {
+                    TextButton(onClick = { onOpenDownloadLink(targetDownloadUrl) }) {
+                        Text("Browser", color = colors.accentLight, fontSize = 12.sp)
+                    }
+                }
+                TextButton(onClick = onDismiss) {
+                    Text("Close", color = colors.textSecondary)
+                }
             }
         }
     )
