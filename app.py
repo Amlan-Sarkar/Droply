@@ -212,7 +212,19 @@ class NativeSplashManager:
             except Exception:
                 pass
 
-            w, h = 560, 420
+            base_path = get_resource_path("assets/splash_base.png")
+            if not os.path.exists(base_path):
+                base_path = get_resource_path("assets/splash.png")
+
+            w, h = 720, 540
+            pil_img = None
+            if os.path.exists(base_path):
+                pil_img = Image.open(base_path)
+                if pil_img.width > 960 or pil_img.height > 720:
+                    pil_img = pil_img.resize((w, h), Image.Resampling.LANCZOS)
+                else:
+                    w, h = pil_img.size
+
             sw = self.root.winfo_screenwidth()
             sh = self.root.winfo_screenheight()
             x = (sw - w) // 2
@@ -222,32 +234,38 @@ class NativeSplashManager:
             canvas = tk.Canvas(self.root, width=w, height=h, bg='#050814', highlightthickness=0)
             canvas.pack(fill='both', expand=True)
 
-            base_path = get_resource_path("assets/splash_base.png")
-            if not os.path.exists(base_path):
-                base_path = get_resource_path("assets/splash.png")
-
             bg_image = None
-            if os.path.exists(base_path):
-                pil_img = Image.open(base_path)
+            if pil_img is not None:
                 bg_image = ImageTk.PhotoImage(pil_img)
                 canvas.create_image(0, 0, image=bg_image, anchor='nw')
 
-            bar_x = 140
-            bar_y = 330
-            bar_w = 260
-            bar_h = 8
+            bar_x = int(w * (139.0 / 720.0))
+            bar_y = int(h * (420.0 / 540.0))
+            bar_w = int(w * (442.0 / 720.0))
+            bar_h = max(8, int(h * (14.0 / 540.0)))
+            cap_r = bar_h / 2.0
+            pill_color = '#02c5ff'
 
-            progress_rect = canvas.create_rectangle(bar_x, bar_y, bar_x, bar_y + bar_h, fill='#38bdf8', outline='')
-            status_item = canvas.create_text(w // 2, 356, text=self._status, fill='#7dd3fc', font=('Segoe UI', 9))
+            left_cap = canvas.create_oval(bar_x, bar_y, bar_x + bar_h, bar_y + bar_h, fill=pill_color, outline='')
+            progress_rect = canvas.create_rectangle(bar_x + cap_r, bar_y, bar_x + cap_r, bar_y + bar_h, fill=pill_color, outline='')
+            right_cap = canvas.create_oval(bar_x, bar_y, bar_x + bar_h, bar_y + bar_h, fill=pill_color, outline='')
+            status_item = canvas.create_text(w // 2, int(h * (461.0 / 540.0)), text=self._status, fill='#c8dcff', font=('Segoe UI', 10))
 
             self._ready_event.set()
 
+            def _update_bar(pct: float):
+                fill_w = max(bar_h, int(bar_w * (pct / 100.0)))
+                end_x = bar_x + fill_w
+                canvas.coords(left_cap, bar_x, bar_y, bar_x + bar_h, bar_y + bar_h)
+                canvas.coords(progress_rect, bar_x + cap_r, bar_y, max(bar_x + cap_r, end_x - cap_r), bar_y + bar_h)
+                canvas.coords(right_cap, end_x - bar_h, bar_y, end_x, bar_y + bar_h)
+
             current_pct = 10.0
+            _update_bar(current_pct)
             while not self._stop_event.is_set():
                 if current_pct < self._target_progress:
                     current_pct = min(self._target_progress, current_pct + 2.0)
-                    fill_w = int(bar_w * (current_pct / 100.0))
-                    canvas.coords(progress_rect, bar_x, bar_y, bar_x + fill_w, bar_y + bar_h)
+                    _update_bar(current_pct)
 
                 canvas.itemconfig(status_item, text=self._status)
                 self.root.update()
