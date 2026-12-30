@@ -131,7 +131,7 @@ Smart error detection identifies country-level ISP blocks and geo-restrictions, 
 - **403 / Extractor Auto-Retry:** Automatically refreshes outdated yt-dlp extractors on HTTP 403 / signature errors and retries downloads seamlessly.
 - **Close to System Tray:** Optionally hide Droply to the Windows notification area with live progress tooltips and completion balloon alerts while queued playlists finish in the background.
 - **SponsorBlock:** Optional YouTube sponsor-segment removal (`--sponsorblock-remove`) to skip sponsor reads and self-promos cleanly.
-- **Flexible download settings:** Customize default download directory, filename presets, quality/audio presets, metadata embedding, themes (**Neon Midnight**, **OLED Pure Black**, **Cyberpunk Cyan**), and concurrent download limits.
+- **Flexible download settings:** Customize default download directory, filename presets, quality/audio presets, metadata embedding, themes (**Neon Midnight**, **OLED Pure Black**, **Cyberpunk Cyan**), and concurrent download limits — with **instant auto-save** on every change.
 - **SHA-256 release verification:** Every GitHub Release publishes `SHA256SUMS.txt` alongside Windows and Android packages so downloads can be verified cleanly.
 - **Local-first execution:** No built-in telemetry, analytics, or external tracking.
 
@@ -244,12 +244,12 @@ Droply uses yt-dlp to extract supported media across 1,000+ sites. Actual compat
 #### 1. Single Media Download
 
 1. **Copy a link:** Copy any media URL (YouTube, Instagram, TikTok, Reddit, X, Facebook, etc.).
-2. **Paste & Analyze:** Paste into the input field or click **Paste**, then click **Analyze** (or press Enter).
+2. **Paste & Analyze:** Paste into the input field, drag a link from your browser onto the window, or click **Paste**, then click **Analyze** (or press Enter).
 3. **Select Quality:**
    - **Video Mode:** Select *Best Available (Auto)*, *4K UHD (2160p)*, *2K QHD (1440p)*, *Full HD (1080p)*, *HD (720p)*, or *SD (480p)*.
    - **Audio Mode:** Choose *MP3 (320 kbps HQ)*, *M4A (Apple AAC)*, *OPUS (Web Audio)*, or *WAV (Lossless PCM)*.
 4. **Download & Resume:** Click **Download** to monitor real-time speed (MB/s), downloaded bytes, and dynamic ETA—and **Pause / Resume** anytime.
-5. **Access Media:** Click **Play / Open File**, **Open Containing Folder**, or switch to **Library & History → Files on Disk** to filter, open, or delete saved files.
+5. **Access Media:** Click **Play / Open File**, **Open Containing Folder**, or switch to **Library & History → Files on Disk** to filter, inspect file details, or single/bulk delete saved files.
 
 #### 2. Playlists, Albums & Series
 
