@@ -14,8 +14,11 @@
 [![Platform: Android](https://img.shields.io/badge/Android-7.0%2B%20(Stable)-3ddc84.svg?style=flat-square&logo=android)](https://github.com/Amlan-Sarkar/Droply/releases)
 [![Execution: 100% Local](https://img.shields.io/badge/Privacy-100%25%20Local-10b981.svg?style=flat-square)](https://github.com/Amlan-Sarkar/Droply)
 [![Listed in ToolIndex](https://toolindex.org/badges/droply.svg)](https://toolindex.org/tools/droply/)
+[![Add to Obtainium](https://img.shields.io/badge/Obtainium-1--Tap%20Install-6438B5.svg?style=flat-square)](https://apps.obtainium.imranr.dev/redirect?r=obtainium%3A%2F%2Fadd%2Fhttps%3A%2F%2Fgithub.com%2FAmlan-Sarkar%2FDroply)
 
 [**Get Droply**](#get-droply) · [**Explore Features**](#built-for-your-downloads) · [**Supported Sources**](#where-droply-works) · [**How to Use**](#using-droply)
+
+<sub>*If Droply saves you time, leaving a ⭐ on GitHub helps more people discover it!*</sub>
 
 </div>
 
@@ -196,8 +199,8 @@ Droply provides pre-compiled packages for Windows and Android. Development tools
   2. Open the APK file and allow *"Install unknown apps"* if prompted.
   3. Launch Droply from your app drawer, or use the Android **Share** menu from any supported app to send links straight to Droply.
 - **Obtainium (Recommended for Auto-Updates):**
-  1. Open [Obtainium](https://obtainium.imranr.dev/) on your Android phone and tap **Add App**.
-  2. Paste **`https://github.com/Amlan-Sarkar/Droply`** — Obtainium tracks signed `Droply-Android.apk` GitHub Releases automatically (`fastlane/metadata/android/en-US` is included for store metadata).
+  - [**1-Tap Add Droply to Obtainium →**](https://apps.obtainium.imranr.dev/redirect?r=obtainium%3A%2F%2Fadd%2Fhttps%3A%2F%2Fgithub.com%2FAmlan-Sarkar%2FDroply) *(opens Obtainium on Android and pre-fills everything automatically)*
+  - Or open [Obtainium](https://obtainium.imranr.dev/) → **Add App** and paste **`https://github.com/Amlan-Sarkar/Droply`** (`fastlane/metadata/android/en-US` is included for store metadata).
 
 #### Android compatibility
 
