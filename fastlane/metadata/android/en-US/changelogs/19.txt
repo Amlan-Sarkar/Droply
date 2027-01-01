@@ -1,0 +1,3 @@
+- Added in-app signed APK self-updater with live download progress (UpdateManager + FileProvider).
+- Fixed persisted download thumbnails and file paths across app restarts.
+- Improved initial extraction status feedback (Connecting, Starting, Resuming).

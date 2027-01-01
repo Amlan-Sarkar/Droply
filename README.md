@@ -185,16 +185,19 @@ Droply provides pre-compiled packages for Windows and Android. Development tools
 
 *A native Android edition rebuilt in Kotlin + Jetpack Compose with `youtubedl-android`, bringing Droply's local-first download workflow cleanly to mobile.*
 
-| Package | Supported Architectures | Direct Package | Releases |
+| Package | Supported Architectures | Direct Package | Releases & Auto-Update |
 | :--- | :--- | :--- | :--- |
-| **Droply for Android** | `arm64-v8a`, `armeabi-v7a` | [**Download APK (v1.4.7)**](https://github.com/Amlan-Sarkar/Droply/releases/download/v1.4.7/Droply-Android.apk) | [All Releases](https://github.com/Amlan-Sarkar/Droply/releases) |
+| **Droply for Android** | `arm64-v8a`, `armeabi-v7a` | [**Download APK (v1.4.7)**](https://github.com/Amlan-Sarkar/Droply/releases/download/v1.4.7/Droply-Android.apk) | [All Releases](https://github.com/Amlan-Sarkar/Droply/releases) · Obtainium (`github.com/Amlan-Sarkar/Droply`) |
 
 #### Installation
 
-1. Download **`Droply-Android.apk`** to your device.
-2. Open the APK file. If prompted, allow installation using Android's *"Install unknown apps"* permission.
-3. Launch Droply from your app drawer.
-4. To send a media link to Droply, use the Android **Share** menu from a supported browser or social media app.
+- **Direct APK:**
+  1. Download **`Droply-Android.apk`** to your device.
+  2. Open the APK file and allow *"Install unknown apps"* if prompted.
+  3. Launch Droply from your app drawer, or use the Android **Share** menu from any supported app to send links straight to Droply.
+- **Obtainium (Recommended for Auto-Updates):**
+  1. Open [Obtainium](https://obtainium.imranr.dev/) on your Android phone and tap **Add App**.
+  2. Paste **`https://github.com/Amlan-Sarkar/Droply`** — Obtainium tracks signed `Droply-Android.apk` GitHub Releases automatically (`fastlane/metadata/android/en-US` is included for store metadata).
 
 #### Android compatibility
 

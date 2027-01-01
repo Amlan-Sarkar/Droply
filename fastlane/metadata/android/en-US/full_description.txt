@@ -1,0 +1,9 @@
+Droply is a local-first video, audio, and social media downloader for Android built in native Kotlin and Jetpack Compose, powered by youtubedl-android (yt-dlp + embedded FFmpeg).
+
+Key Features:
+- Download videos up to 4K / 2160p, 1440p, 1080p, 720p, and 480p with live progress tracking.
+- Extract audio in MP3 (320 kbps), M4A (AAC), OPUS, or WAV formats with optional metadata tags.
+- Share-sheet target: send links straight from YouTube, Instagram, TikTok, Reddit, X, or your browser.
+- Selectable download storage: Media Library (Movies/Droply & Music/Droply), Downloads/Droply, or any custom folder via Storage Access Framework.
+- Optional SponsorBlock segment skipping, SAF cookies.txt import, theme switching (Neon Midnight, OLED Pure Black, Cyberpunk Cyan), and in-app GitHub release updates.
+- 100% local execution with zero analytics, tracking, or proxy servers.
