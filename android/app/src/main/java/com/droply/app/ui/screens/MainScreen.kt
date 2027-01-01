@@ -25,6 +25,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -88,90 +89,102 @@ fun MainScreen(
     Scaffold(
         containerColor = colors.bgDark,
         topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = colors.surfaceDark,
-                    titleContentColor = colors.textPrimary
-                ),
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Image(
-                            painter = painterResource(id = R.drawable.droply_logo),
-                            contentDescription = "Droply",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column {
-                            Text(
-                                "Droply",
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = colors.textPrimary
+            Column {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = colors.surfaceDark,
+                        titleContentColor = colors.textPrimary
+                    ),
+                    title = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Image(
+                                painter = painterResource(id = R.drawable.droply_logo),
+                                contentDescription = "Droply",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(10.dp))
                             )
-                            Text(
-                                "Local Media Downloader",
-                                fontSize = 11.sp,
-                                color = colors.textSecondary
-                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column {
+                                Text(
+                                    "Droply",
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.textPrimary
+                                )
+                                Text(
+                                    "Local Media Downloader",
+                                    fontSize = 11.sp,
+                                    color = colors.textSecondary
+                                )
+                            }
                         }
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { viewModel.setSettingsSheetVisible(true) }) {
-                        Icon(
-                            Icons.Default.Settings,
-                            contentDescription = "Settings & Themes",
-                            tint = colors.textSecondary
-                        )
-                    }
-
-                    IconButton(onClick = {
-                        viewModel.checkForUpdates { errorMsg ->
-                            Toast.makeText(context, errorMsg, Toast.LENGTH_SHORT).show()
-                        }
-                    }) {
-                        if (uiState.isCheckingUpdate) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                color = colors.accentPrimary,
-                                strokeWidth = 2.dp
-                            )
-                        } else {
+                    },
+                    actions = {
+                        IconButton(onClick = { viewModel.setSettingsSheetVisible(true) }) {
                             Icon(
-                                Icons.Default.Refresh,
-                                contentDescription = "Check Updates",
+                                Icons.Default.Settings,
+                                contentDescription = "Settings & Themes",
                                 tint = colors.textSecondary
                             )
                         }
-                    }
 
-                    val hasActive = activeDownload != null &&
-                        (activeDownload?.status == TaskStatus.DOWNLOADING || activeDownload?.status == TaskStatus.PAUSED)
-                    val hasPendingDownloads = hasActive || queuedTasks.isNotEmpty()
-                    Box(contentAlignment = Alignment.Center) {
-                        IconButton(onClick = { viewModel.setDownloadsSheetVisible(true) }) {
-                            Icon(
-                                Icons.Default.Download,
-                                contentDescription = "Downloads",
-                                tint = if (hasPendingDownloads) colors.accentPrimary else colors.textPrimary
-                            )
+                        IconButton(onClick = {
+                            viewModel.checkForUpdates { errorMsg ->
+                                Toast.makeText(context, errorMsg, Toast.LENGTH_SHORT).show()
+                            }
+                        }) {
+                            if (uiState.isCheckingUpdate) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    color = colors.accentPrimary,
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Icon(
+                                    Icons.Default.Refresh,
+                                    contentDescription = "Check Updates",
+                                    tint = colors.textSecondary
+                                )
+                            }
                         }
-                        if (hasPendingDownloads) {
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .align(Alignment.TopEnd)
-                                    .offset(x = (-6).dp, y = 6.dp)
-                                    .clip(CircleShape)
-                                    .background(colors.accentPrimary)
-                            )
+
+                        val hasActive = activeDownload != null &&
+                            (activeDownload?.status == TaskStatus.DOWNLOADING || activeDownload?.status == TaskStatus.PAUSED)
+                        val hasPendingDownloads = hasActive || queuedTasks.isNotEmpty()
+                        Box(contentAlignment = Alignment.Center) {
+                            IconButton(onClick = { viewModel.setDownloadsSheetVisible(true) }) {
+                                Icon(
+                                    Icons.Default.Download,
+                                    contentDescription = "Downloads",
+                                    tint = if (hasPendingDownloads) colors.accentPrimary else colors.textPrimary
+                                )
+                            }
+                            if (hasPendingDownloads) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .align(Alignment.TopEnd)
+                                        .offset(x = (-6).dp, y = 6.dp)
+                                        .clip(CircleShape)
+                                        .background(colors.accentSecondary)
+                                )
+                            }
                         }
                     }
-                }
-            )
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(2.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(colors.accentPrimary, colors.accentSecondary)
+                            )
+                        )
+                )
+            }
         },
         bottomBar = {
             activeDownload?.let { task ->
@@ -242,21 +255,31 @@ fun MainScreen(
                                     Icon(
                                         imageVector = if (task.status == TaskStatus.DOWNLOADING) Icons.Default.Pause else Icons.Default.PlayArrow,
                                         contentDescription = if (task.status == TaskStatus.DOWNLOADING) "Pause" else "Resume",
-                                        tint = colors.accentLight
+                                        tint = colors.accentSecondaryLight
                                     )
                                 }
                             }
 
                             Spacer(modifier = Modifier.height(8.dp))
-                            LinearProgressIndicator(
-                                progress = { (task.progressPercent / 100f).coerceIn(0f, 1f) },
+                            val fraction = (task.progressPercent / 100f).coerceIn(0f, 1f)
+                            Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(4.dp)
-                                    .clip(RoundedCornerShape(2.dp)),
-                                color = colors.accentPrimary,
-                                trackColor = colors.borderSubtle
-                            )
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(colors.borderSubtle)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxHeight()
+                                        .fillMaxWidth(fraction)
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                listOf(colors.accentPrimary, colors.accentSecondary)
+                                            )
+                                        )
+                                )
+                            }
                         }
                     }
                 }

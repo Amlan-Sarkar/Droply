@@ -135,7 +135,7 @@ Smart error detection identifies country-level ISP blocks and geo-restrictions, 
 - **403 / Extractor Auto-Retry:** Automatically refreshes outdated yt-dlp extractors on HTTP 403 / signature errors and retries downloads seamlessly.
 - **Close to System Tray:** Optionally hide Droply to the Windows notification area with live progress tooltips and completion balloon alerts while queued playlists finish in the background.
 - **SponsorBlock:** Optional YouTube sponsor-segment removal (`--sponsorblock-remove`) to skip sponsor reads and self-promos cleanly.
-- **Flexible download settings:** Customize default download directory, filename presets, quality/audio presets, metadata embedding, themes (**Neon Midnight**, **OLED Pure Black**, **Cyberpunk Cyan**), and concurrent download limits — with **instant auto-save** on every change.
+- **Flexible download settings:** Customize default download directory, filename presets, quality/audio presets, metadata embedding, themes (**Neon Midnight**, **OLED Pure Black**, **Cyberpunk Neon**), and concurrent download limits — with **instant auto-save** on every change.
 - **SHA-256 release verification:** Every GitHub Release publishes `SHA256SUMS.txt` alongside Windows and Android packages so downloads can be verified cleanly.
 - **Local-first execution:** No built-in telemetry, analytics, or external tracking.
 
@@ -208,7 +208,7 @@ Droply provides pre-compiled packages for Windows and Android. Development tools
 | :--- | :--- |
 | **Minimum operating system** | Android 7.0 Nougat, API 24+ |
 | **Architectures** | `arm64-v8a`, `armeabi-v7a` |
-| **User interface** | Native Kotlin + Jetpack Compose (with Neon Midnight, OLED Pure Black, Cyberpunk Cyan themes) |
+| **User interface** | Native Kotlin + Jetpack Compose (with Neon Midnight, OLED Pure Black, Cyberpunk Neon themes) |
 | **Media engine** | `youtubedl-android` (`yt-dlp` + embedded FFmpeg NDK) |
 | **Current capabilities** | Adaptive resolutions (up to 4K / 1440p / 1080p), 4 audio codecs (`MP3`, `M4A`, `OPUS`, `WAV`), metadata tags, SponsorBlock toggle, persisted downloads-sheet thumbnails, selectable download location, in-app APK updates, and SAF `cookies.txt` auth |
 | **Storage location** | **Media Library** (`Movies/Droply` & `Music/Droply` default), **Downloads/Droply**, or any **Custom SAF folder** |
@@ -281,7 +281,7 @@ Droply uses yt-dlp to extract supported media across 1,000+ sites. Actual compat
 #### 2. Downloads & Settings Sheets
 
 - Tap the **Downloads** icon in the top bar (or active bottom progress bar) to pause/resume active tasks, manage the **AUTO-FIFO Queue**, filter recent downloads by **All / Video / Audio**, and open saved files in your preferred player.
-- Tap the **Settings** gear icon to switch themes (**Neon Midnight**, **OLED Pure Black**, **Cyberpunk Cyan**), select **Stable / Nightly** engine channels, choose your **Download Location** (**Media Library**, **Downloads**, or a **Custom** SAF folder), toggle metadata & **SponsorBlock**, or import `cookies.txt`.
+- Tap the **Settings** gear icon to switch themes (**Neon Midnight**, **OLED Pure Black**, **Cyberpunk Neon**), select **Stable / Nightly** engine channels, choose your **Download Location** (**Media Library**, **Downloads**, or a **Custom** SAF folder), toggle metadata & **SponsorBlock**, or import `cookies.txt`.
 
 #### 3. Media Player Launching & File Access
 

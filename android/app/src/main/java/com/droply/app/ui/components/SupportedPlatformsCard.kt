@@ -177,7 +177,7 @@ fun SupportedPlatformsCard(
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.6.sp,
-                color = colors.textTertiary
+                color = colors.accentSecondaryLight
             )
             Spacer(modifier = Modifier.height(10.dp))
 
@@ -190,12 +190,14 @@ fun SupportedPlatformsCard(
                         icon = Icons.Default.Bolt,
                         title = "Embedded yt-dlp",
                         subtitle = "Native NDK + FFmpeg",
+                        useSecondaryAccent = false,
                         modifier = Modifier.weight(1f)
                     )
                     CapabilityTile(
                         icon = Icons.Default.Audiotrack,
                         title = "4 Audio Codecs",
                         subtitle = "MP3, M4A, OPUS & WAV",
+                        useSecondaryAccent = true,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -207,12 +209,14 @@ fun SupportedPlatformsCard(
                         icon = Icons.Default.Lock,
                         title = "SAF Cookies Auth",
                         subtitle = "Import cookies.txt safely",
+                        useSecondaryAccent = false,
                         modifier = Modifier.weight(1f)
                     )
                     CapabilityTile(
                         icon = Icons.Default.Shield,
                         title = "100% On-Device",
                         subtitle = "Private • Zero cloud proxy",
+                        useSecondaryAccent = true,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -267,13 +271,13 @@ private fun PlatformChip(
                     modifier = Modifier
                         .size(22.dp)
                         .clip(CircleShape)
-                        .background(colors.accentPrimary.copy(alpha = 0.2f)),
+                        .background(colors.accentSecondary.copy(alpha = 0.2f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.Public,
                         contentDescription = platform.name,
-                        tint = colors.accentLight,
+                        tint = colors.accentSecondaryLight,
                         modifier = Modifier.size(14.dp)
                     )
                 }
@@ -299,9 +303,12 @@ private fun CapabilityTile(
     icon: ImageVector,
     title: String,
     subtitle: String,
+    useSecondaryAccent: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val colors = DroplyTheme.colors
+    val badgeBg = if (useSecondaryAccent) colors.accentSecondaryContainer else colors.accentContainer
+    val iconTint = if (useSecondaryAccent) colors.accentSecondaryLight else colors.accentLight
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(10.dp),
@@ -318,13 +325,13 @@ private fun CapabilityTile(
                 modifier = Modifier
                     .size(28.dp)
                     .clip(RoundedCornerShape(6.dp))
-                    .background(colors.surfaceDark),
+                    .background(badgeBg),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = colors.accentLight,
+                    tint = iconTint,
                     modifier = Modifier.size(16.dp)
                 )
             }

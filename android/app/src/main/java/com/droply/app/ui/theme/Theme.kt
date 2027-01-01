@@ -18,16 +18,18 @@ object DroplyTheme {
         get() = LocalDroplyPalette.current
 }
 
+fun paletteForTheme(themeMode: DroplyThemeMode): DroplyPalette = when (themeMode) {
+    DroplyThemeMode.MIDNIGHT -> MidnightPalette
+    DroplyThemeMode.OLED -> OledPalette
+    DroplyThemeMode.CYBERPUNK -> CyberpunkPalette
+}
+
 @Composable
 fun DroplyAppTheme(
     themeMode: DroplyThemeMode = DroplyThemeMode.MIDNIGHT,
     content: @Composable () -> Unit
 ) {
-    val palette = when (themeMode) {
-        DroplyThemeMode.MIDNIGHT -> MidnightPalette
-        DroplyThemeMode.OLED -> OledPalette
-        DroplyThemeMode.CYBERPUNK -> CyberpunkPalette
-    }
+    val palette = paletteForTheme(themeMode)
 
     val colorScheme = darkColorScheme(
         primary = palette.accentPrimary,
@@ -35,7 +37,9 @@ fun DroplyAppTheme(
         primaryContainer = palette.accentContainer,
         onPrimaryContainer = palette.accentLight,
         secondary = palette.accentSecondary,
-        onSecondary = palette.bgDark,
+        onSecondary = Color.White,
+        secondaryContainer = palette.accentSecondaryContainer,
+        onSecondaryContainer = palette.accentSecondaryLight,
         tertiary = palette.accentLight,
         onTertiary = palette.bgDark,
         background = palette.bgDark,

@@ -12,7 +12,7 @@ import java.net.URLDecoder
 enum class DroplyThemeMode(val key: String, val displayName: String) {
     MIDNIGHT("midnight", "Neon Midnight"),
     OLED("oled", "OLED Pure Black"),
-    CYBERPUNK("cyberpunk", "Cyberpunk Cyan");
+    CYBERPUNK("cyberpunk", "Cyberpunk");
 
     companion object {
         fun fromKey(key: String?): DroplyThemeMode =

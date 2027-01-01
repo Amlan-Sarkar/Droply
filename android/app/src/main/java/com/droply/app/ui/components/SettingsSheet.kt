@@ -3,8 +3,10 @@ package com.droply.app.ui.components
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -21,6 +23,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -32,6 +36,7 @@ import com.droply.app.data.DownloadLocationMode
 import com.droply.app.data.DroplySettings
 import com.droply.app.data.DroplyThemeMode
 import com.droply.app.ui.theme.DroplyTheme
+import com.droply.app.ui.theme.paletteForTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -92,15 +97,47 @@ fun SettingsSheet(
                 ) {
                     DroplyThemeMode.entries.forEach { mode ->
                         val selected = settings.themeMode == mode
+                        val modePalette = paletteForTheme(mode)
                         FilterChip(
                             selected = selected,
                             onClick = { onThemeSelect(mode) },
-                            label = { Text(mode.displayName, fontSize = 11.sp, maxLines = 1) },
+                            label = {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(10.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                Brush.linearGradient(
+                                                    listOf(
+                                                        modePalette.accentPrimary,
+                                                        modePalette.accentSecondary
+                                                    )
+                                                )
+                                            )
+                                    )
+                                    Text(
+                                        mode.displayName,
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = colors.accentPrimary,
                                 selectedLabelColor = Color.White,
                                 containerColor = colors.surfaceCard,
                                 labelColor = colors.textPrimary
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = selected,
+                                borderColor = colors.borderSubtle,
+                                selectedBorderColor = colors.accentSecondary
                             ),
                             modifier = Modifier.weight(1f)
                         )
@@ -122,9 +159,9 @@ fun SettingsSheet(
                         Text("Switch between Stable and Nightly extractor updates.", fontSize = 11.sp, color = colors.textSecondary)
                     }
                     TextButton(onClick = onUpdateEngineCore) {
-                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.accentLight)
+                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.accentSecondaryLight)
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Sync Now", fontSize = 12.sp, color = colors.accentLight)
+                        Text("Sync Now", fontSize = 12.sp, color = colors.accentSecondaryLight)
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -233,7 +270,11 @@ fun SettingsSheet(
                 }
                 Switch(
                     checked = settings.embedMetadata,
-                    onCheckedChange = onEmbedMetadataToggle
+                    onCheckedChange = onEmbedMetadataToggle,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = colors.accentSecondary
+                    )
                 )
             }
 
@@ -249,7 +290,11 @@ fun SettingsSheet(
                 }
                 Switch(
                     checked = settings.sponsorblockRemove,
-                    onCheckedChange = onSponsorblockToggle
+                    onCheckedChange = onSponsorblockToggle,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = colors.accentSecondary
+                    )
                 )
             }
 
@@ -327,7 +372,7 @@ fun SettingsSheet(
                             Icon(
                                 Icons.Default.Star,
                                 contentDescription = null,
-                                tint = colors.accentLight,
+                                tint = colors.accentSecondaryLight,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
@@ -341,7 +386,7 @@ fun SettingsSheet(
                         Text(
                             "MIT · Open Source",
                             fontSize = 11.sp,
-                            color = colors.textSecondary
+                            color = colors.accentLight
                         )
                     }
                     Text(
@@ -357,8 +402,8 @@ fun SettingsSheet(
                             )
                             runCatching { context.startActivity(intent) }
                         },
-                        border = BorderStroke(1.dp, colors.accentPrimary.copy(alpha = 0.6f)),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.accentLight),
+                        border = BorderStroke(1.dp, colors.accentSecondary.copy(alpha = 0.6f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.accentSecondaryLight),
                         shape = RoundedCornerShape(8.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {

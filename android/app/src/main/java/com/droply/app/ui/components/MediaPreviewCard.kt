@@ -1,6 +1,7 @@
 package com.droply.app.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -14,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -182,7 +184,7 @@ fun MediaPreviewCard(
                     Icon(
                         Icons.Default.Info,
                         contentDescription = null,
-                        tint = colors.accentPrimary,
+                        tint = colors.accentSecondary,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -195,7 +197,7 @@ fun MediaPreviewCard(
                     Text(
                         text = displaySize,
                         fontSize = 12.sp,
-                        color = colors.accentLight,
+                        color = colors.accentSecondaryLight,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -204,9 +206,9 @@ fun MediaPreviewCard(
             if (meta.isPlaylist) {
                 Spacer(modifier = Modifier.height(12.dp))
                 Surface(
-                    color = colors.accentContainer,
+                    color = colors.accentSecondaryContainer,
                     shape = RoundedCornerShape(8.dp),
-                    border = BorderStroke(1.dp, colors.accentPrimary.copy(alpha = 0.35f)),
+                    border = BorderStroke(1.dp, colors.accentSecondary.copy(alpha = 0.4f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -216,7 +218,7 @@ fun MediaPreviewCard(
                         Icon(
                             Icons.AutoMirrored.Filled.PlaylistPlay,
                             contentDescription = null,
-                            tint = colors.accentLight,
+                            tint = colors.accentSecondaryLight,
                             modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
@@ -228,7 +230,7 @@ fun MediaPreviewCard(
                         }
                         Text(
                             playlistText,
-                            color = colors.accentLight,
+                            color = colors.accentSecondaryLight,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium
                         )
@@ -258,26 +260,44 @@ fun MediaPreviewCard(
                 onClick = onDownloadClick,
                 enabled = isDownloadEnabled,
                 shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(0.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.accentPrimary,
+                    containerColor = Color.Transparent,
                     disabledContainerColor = colors.surfaceCard
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp)
             ) {
-                Icon(
-                    if (meta.isPlaylist) Icons.AutoMirrored.Filled.PlaylistPlay else Icons.Default.Download,
-                    contentDescription = null,
-                    tint = if (isDownloadEnabled) Color.White else colors.textTertiary
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    downloadBtnText,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (isDownloadEnabled) Color.White else colors.textTertiary
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            brush = Brush.horizontalGradient(
+                                colors = if (isDownloadEnabled) {
+                                    listOf(colors.accentPrimary, colors.accentSecondary)
+                                } else {
+                                    listOf(colors.surfaceCard, colors.surfaceCard)
+                                }
+                            )
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            if (meta.isPlaylist) Icons.AutoMirrored.Filled.PlaylistPlay else Icons.Default.Download,
+                            contentDescription = null,
+                            tint = if (isDownloadEnabled) Color.White else colors.textTertiary
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            downloadBtnText,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isDownloadEnabled) Color.White else colors.textTertiary
+                        )
+                    }
+                }
             }
         }
     }

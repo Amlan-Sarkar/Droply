@@ -49,17 +49,32 @@ body[data-theme="oled"] {
   --accent-glow: rgba(16, 185, 129, 0.35);
 }
 
-/* Cyberpunk Cyan Theme */
+/* Cyberpunk Neon (Cyan & Magenta) Theme */
 body[data-theme="cyber"] {
   --bg-primary: #060913;
   --bg-secondary: #0b1120;
-  --bg-card: rgba(15, 23, 42, 0.75);
-  --bg-card-hover: rgba(23, 34, 60, 0.85);
+  --bg-card: rgba(15, 23, 42, 0.78);
+  --bg-card-hover: rgba(23, 34, 60, 0.88);
   --bg-input: rgba(10, 16, 30, 0.85);
+  --border-subtle: rgba(6, 182, 212, 0.18);
+  --border-focus: rgba(236, 72, 153, 0.65);
   --accent-primary: #06b6d4;
   --accent-secondary: #ec4899;
   --accent-gradient: linear-gradient(135deg, #06b6d4 0%, #ec4899 100%);
   --accent-glow: rgba(6, 182, 212, 0.35);
+  --accent-secondary-glow: rgba(236, 72, 153, 0.35);
+  background-image:
+    radial-gradient(circle at 12% 10%, rgba(6, 182, 212, 0.12), transparent 38%),
+    radial-gradient(circle at 88% 85%, rgba(236, 72, 153, 0.12), transparent 40%);
+}
+
+body[data-theme="cyber"] .theme-chip.active {
+  border-color: var(--accent-secondary);
+  box-shadow: 0 0 14px var(--accent-secondary-glow), 0 0 10px var(--accent-glow);
+}
+
+body[data-theme="cyber"] .nav-item.active {
+  box-shadow: inset 3px 0 0 var(--accent-secondary), 0 4px 14px var(--accent-glow);
 }
 
 /* Base Resets */
@@ -1929,7 +1944,7 @@ body {
 }
 .theme-color-preview.dark { background: #6366f1; }
 .theme-color-preview.oled { background: #10b981; }
-.theme-color-preview.cyber { background: #06b6d4; }
+.theme-color-preview.cyber { background: linear-gradient(135deg, #06b6d4 50%, #ec4899 50%); }
 
 .theme-chip.active {
   background: rgba(255, 255, 255, 0.1);

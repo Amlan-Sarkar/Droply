@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,6 +22,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -96,9 +98,9 @@ fun UrlInputCard(
                     }
 
                     Surface(
-                        color = colors.accentContainer,
+                        color = colors.accentSecondaryContainer,
                         shape = RoundedCornerShape(6.dp),
-                        border = BorderStroke(1.dp, colors.accentPrimary.copy(alpha = 0.35f)),
+                        border = BorderStroke(1.dp, colors.accentSecondary.copy(alpha = 0.45f)),
                         modifier = Modifier.clickable { onOpenSettings() }
                     ) {
                         Row(
@@ -108,7 +110,7 @@ fun UrlInputCard(
                             Icon(
                                 imageVector = Icons.Default.Bolt,
                                 contentDescription = null,
-                                tint = colors.accentLight,
+                                tint = colors.accentSecondaryLight,
                                 modifier = Modifier.size(11.dp)
                             )
                             Spacer(modifier = Modifier.width(3.dp))
@@ -116,7 +118,7 @@ fun UrlInputCard(
                                 text = engineChannel.replaceFirstChar { it.uppercase() },
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = colors.accentLight
+                                color = colors.accentSecondaryLight
                             )
                         }
                     }
@@ -213,31 +215,49 @@ fun UrlInputCard(
                     },
                     enabled = !isFetching,
                     shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(0.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.accentPrimary,
+                        containerColor = Color.Transparent,
                         disabledContainerColor = colors.surfaceCard
                     ),
                     modifier = Modifier
                         .weight(1.5f)
                         .height(44.dp)
                 ) {
-                    if (isFetching) {
-                        CircularProgressIndicator(
-                            color = Color.White,
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Analyzing...", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    } else {
-                        Icon(
-                            Icons.Default.Search,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Analyze", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                brush = Brush.horizontalGradient(
+                                    colors = if (!isFetching) {
+                                        listOf(colors.accentPrimary, colors.accentSecondary)
+                                    } else {
+                                        listOf(colors.surfaceCard, colors.surfaceCard)
+                                    }
+                                )
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (isFetching) {
+                                CircularProgressIndicator(
+                                    color = Color.White,
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Analyzing...", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            } else {
+                                Icon(
+                                    Icons.Default.Search,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Analyze", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            }
+                        }
                     }
                 }
             }

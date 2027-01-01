@@ -1,6 +1,7 @@
 package com.droply.app.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -14,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -116,12 +118,12 @@ fun DownloadsSheet(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Surface(
-                                color = if (isPaused) colors.statusWarningContainer else colors.accentContainer,
+                                color = if (isPaused) colors.statusWarningContainer else colors.accentSecondaryContainer,
                                 shape = RoundedCornerShape(6.dp)
                             ) {
                                 Text(
                                     if (isPaused) "PAUSED" else "DOWNLOADING",
-                                    color = if (isPaused) colors.statusWarning else colors.accentLight,
+                                    color = if (isPaused) colors.statusWarning else colors.accentSecondaryLight,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -131,15 +133,27 @@ fun DownloadsSheet(
 
                         Spacer(modifier = Modifier.height(10.dp))
 
-                        LinearProgressIndicator(
-                            progress = { (task.progressPercent / 100f).coerceIn(0f, 1f) },
+                        val progressFraction = (task.progressPercent / 100f).coerceIn(0f, 1f)
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(6.dp)
-                                .clip(RoundedCornerShape(3.dp)),
-                            color = if (isPaused) colors.statusWarning else colors.accentPrimary,
-                            trackColor = colors.borderSubtle
-                        )
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(colors.borderSubtle)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .fillMaxWidth(progressFraction)
+                                    .background(
+                                        brush = if (isPaused) {
+                                            Brush.horizontalGradient(listOf(colors.statusWarning, colors.statusWarning))
+                                        } else {
+                                            Brush.horizontalGradient(listOf(colors.accentPrimary, colors.accentSecondary))
+                                        }
+                                    )
+                            )
+                        }
 
                         Spacer(modifier = Modifier.height(8.dp))
 
@@ -156,7 +170,7 @@ fun DownloadsSheet(
                             Text(
                                 if (task.etaFormatted.isNotBlank()) "ETA: ${task.etaFormatted}" else "",
                                 fontSize = 11.sp,
-                                color = colors.accentLight
+                                color = colors.accentSecondaryLight
                             )
                         }
 
@@ -453,8 +467,8 @@ fun DownloadsSheet(
                                     shape = RoundedCornerShape(8.dp),
                                     color = when {
                                         !isCompleted -> colors.statusErrorContainer
-                                        isAudio -> colors.accentContainer
-                                        else -> colors.accentPrimary.copy(alpha = 0.14f)
+                                        isAudio -> colors.accentSecondaryContainer
+                                        else -> colors.accentContainer
                                     },
                                     modifier = Modifier.size(width = 48.dp, height = 36.dp)
                                 ) {
@@ -478,8 +492,8 @@ fun DownloadsSheet(
                                                 contentDescription = if (isAudio) "Audio" else "Video",
                                                 tint = when {
                                                     !isCompleted -> colors.statusError
-                                                    isAudio -> colors.accentLight
-                                                    else -> colors.accentPrimary
+                                                    isAudio -> colors.accentSecondaryLight
+                                                    else -> colors.accentLight
                                                 },
                                                 modifier = Modifier.size(18.dp)
                                             )
@@ -503,13 +517,13 @@ fun DownloadsSheet(
                                         if (isCompleted) {
                                             Surface(
                                                 shape = RoundedCornerShape(4.dp),
-                                                color = if (isAudio) colors.accentContainer else colors.accentPrimary.copy(alpha = 0.15f)
+                                                color = if (isAudio) colors.accentSecondaryContainer else colors.accentContainer
                                             ) {
                                                 Text(
                                                     if (isAudio) "AUDIO" else "VIDEO",
                                                     fontSize = 9.sp,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = if (isAudio) colors.accentLight else colors.accentPrimary,
+                                                    color = if (isAudio) colors.accentSecondaryLight else colors.accentLight,
                                                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                                                 )
                                             }

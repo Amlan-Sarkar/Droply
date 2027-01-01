@@ -5,5 +5,5 @@ Key Features:
 - Extract audio in MP3 (320 kbps), M4A (AAC), OPUS, or WAV formats with optional metadata tags.
 - Share-sheet target: send links straight from YouTube, Instagram, TikTok, Reddit, X, or your browser.
 - Selectable download storage: Media Library (Movies/Droply & Music/Droply), Downloads/Droply, or any custom folder via Storage Access Framework.
-- Optional SponsorBlock segment skipping, SAF cookies.txt import, theme switching (Neon Midnight, OLED Pure Black, Cyberpunk Cyan), and in-app GitHub release updates.
+- Optional SponsorBlock segment skipping, SAF cookies.txt import, theme switching (Neon Midnight, OLED Pure Black, Cyberpunk Neon), and in-app GitHub release updates.
 - 100% local execution with zero analytics, tracking, or proxy servers.
