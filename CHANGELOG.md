@@ -2,6 +2,15 @@
 
 All notable changes to Droply will be documented in this file.
 
+## [1.4.9]
+
+- **Cyberpunk Theme Redesign (Cyan & Magenta):**
+  - Updated **Android** (`CyberpunkPalette` + Compose components) so the Cyberpunk theme pairs Electric Cyan (`#06B6D4`) with Neon Magenta (`#EC4899`) across gradient CTA buttons, active download progress bars, engine channel & playlist badges, capability tiles, switches, `AUDIO`/`VIDEO` history pills, and top-bar accents.
+  - Updated **Windows Desktop** (`web/css/style.css` + `web/index.html`) to `Cyberpunk Neon` with a split Cyan/Magenta theme swatch, dual-tone ambient glow, magenta focus borders, and active navigation/chip highlights.
+  - Fixed the Android Settings theme chip label (`Cyberpunk`) with dual-color preview dots so it no longer truncates on compact screens.
+- **Continuous Integration:**
+  - Added automated GitHub Actions CI verification (`ci.yml`) building the Android release APK and running Desktop Engine & API tests on every push to `main`.
+
 ## [1.4.8]
 
 - **Windows Desktop Polish:**

@@ -1,0 +1,3 @@
+- Redesigned the Cyberpunk theme with dual Cyan and Magenta accents across cards, gradient buttons, switches, progress bars, and history badges.
+- Updated the appearance theme picker with dual-color swatches and clean single-line chip labels.
+- Added automated GitHub Actions CI verification for Android and Desktop tests.
