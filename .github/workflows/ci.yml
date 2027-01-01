@@ -1,0 +1,82 @@
+name: CI Build & Tests (Android & Desktop)
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  test-desktop:
+    name: Python Engine & API Tests
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install Python Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt httpx
+
+      - name: Run Desktop Engine & API Tests
+        shell: pwsh
+        run: |
+          $tmp = "$env:RUNNER_TEMP\droply_test"
+          New-Item -ItemType Directory -Force -Path "$tmp\config", "$tmp\data", "$tmp\downloads" | Out-Null
+          $env:DROPLY_CONFIG_DIR = "$tmp\config"
+          $env:DROPLY_DATA_DIR = "$tmp\data"
+          $env:DROPLY_DOWNLOAD_DIR = "$tmp\downloads"
+          $env:PYTHONPATH = "."
+          python -m unittest tests/test_engine.py tests/test_api.py tests/test_hardening_and_updater.py -v
+
+  build-android:
+    name: Build Android APK & Unit Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Grant Execute Permissions to Gradle
+        run: chmod +x android/gradlew
+
+      - name: Run Android Unit Tests & Build Release APK
+        run: |
+          cd android
+          ./gradlew testReleaseUnitTest assembleRelease --no-daemon --stacktrace
+          cd ..
+          APK_FILE=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          if [ -z "$APK_FILE" ]; then
+            echo "Error: No signed release APK found after build!"
+            exit 1
+          fi
+          cp "$APK_FILE" Droply-Android.apk
+          ls -lh Droply-Android.apk
+
+      - name: Upload Android CI APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Droply-Android-CI.apk
+          path: Droply-Android.apk
