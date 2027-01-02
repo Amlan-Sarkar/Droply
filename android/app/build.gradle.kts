@@ -11,8 +11,8 @@ android {
         applicationId = "com.droply.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 21
-        versionName = "1.4.9"
+        versionCode = 22
+        versionName = "1.4.10"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

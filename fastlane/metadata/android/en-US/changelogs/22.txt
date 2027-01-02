@@ -1,0 +1,2 @@
+- Upgraded Android Gradle wrapper to 8.7 with explicit SHA-256 verification for reproducible and F-Droid builds.
+- Ensures zero wrapper version or checksum warnings during automated packaging checks.

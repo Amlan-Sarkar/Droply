@@ -2,6 +2,12 @@
 
 All notable changes to Droply will be documented in this file.
 
+## [1.4.10]
+
+- **Build Security & F-Droid Alignment (Android):**
+  - Upgraded the Android Gradle wrapper (`gradle-wrapper.jar`, `gradlew`, and `gradlew.bat`) to match **Gradle 8.7** cleanly with executable POSIX line endings (`LF`).
+  - Added explicit `distributionSha256Sum` verification to `android/gradle/wrapper/gradle-wrapper.properties` so distribution downloads are cryptographically verified during clean builds and F-Droid packaging scans.
+
 ## [1.4.9]
 
 - **Cyberpunk Theme Redesign (Cyan & Magenta):**
